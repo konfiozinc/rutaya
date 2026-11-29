@@ -63,6 +63,7 @@ export default function PanelTransportista() {
   const [pantallaEncendida, setPantallaEncendida] = useState(true);
   const [reloj, setReloj] = useState(0);
   const [pushEstado, setPushEstado] = useState<EstadoPush | ''>('');
+  const [pushGuardado, setPushGuardado] = useState(false);
   const [pushMensaje, setPushMensaje] = useState('');
   const [pushOcupado, setPushOcupado] = useState(false);
 
@@ -219,8 +220,9 @@ export default function PanelTransportista() {
     try {
       const resultado = await activarPush();
       setPushEstado(resultado.estado);
+      setPushGuardado(resultado.guardado === true);
       setPushMensaje(resultado.mensaje || '');
-      if (!silencioso && resultado.estado === 'registrado') {
+      if (!silencioso && resultado.guardado === true) {
         avisar('Avisos activados: te sonará aunque tengas el celular bloqueado', 'ok');
       }
     } finally {
@@ -647,11 +649,11 @@ export default function PanelTransportista() {
               <div className="mt-3 rounded-tarjeta border border-borde bg-white px-4 py-3">
                 <p className="text-sm font-semibold text-tinta">Avisos con el celular bloqueado</p>
                 <p className="mt-0.5 text-xs text-secundario">
-                  {pushEstado === 'registrado'
+                  {pushEstado === 'registrado' && pushGuardado
                     ? 'Activados en este dispositivo.'
                     : pushMensaje || 'Actívalos para que la carrera te llegue aunque el teléfono esté bloqueado.'}
                 </p>
-                {pushEstado !== 'registrado' && (
+                {!(pushEstado === 'registrado' && pushGuardado) && (
                   <button
                     type="button"
                     onClick={() => void activarAvisos()}
