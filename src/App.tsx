@@ -37,12 +37,13 @@ import Historial from './pages/Historial';
 import Transportistas from './pages/Transportistas';
 import Usuarios from './pages/Usuarios';
 import { Privacidad, Terminos } from './pages/Legales';
+import CierreCaja from './pages/CierreCaja';
 
 const CLAVE_PANEL = 'panel-transportista';
 const CLAVE_TRANSPORTISTAS = 'lista:transportistas:{"limit":500,"sort":"nombre"}';
 const CLAVE_PEDIDOS = 'lista:pedidos:{"desc":true,"limit":300,"sort":"numero"}';
 
-const RUTAS_STAFF: RutaApp[] = ['pedidos', 'tablero', 'historial', 'transportistas', 'usuarios'];
+const RUTAS_STAFF: RutaApp[] = ['pedidos', 'tablero', 'caja', 'historial', 'transportistas', 'usuarios'];
 
 /* ================================================================== */
 /* Sesión                                                              */
@@ -284,6 +285,7 @@ export const rutas: RouteObject[] = [
     children: [
       { path: '/pedidos', element: <PanelPedidos /> },
       { path: '/tablero', element: <Tablero /> },
+      { path: '/caja', element: <CierreCaja /> },
       { path: '/historial', element: <Historial /> },
       { path: '/transportistas', element: <Transportistas /> },
       {

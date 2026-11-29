@@ -4,12 +4,12 @@
  */
 
 import type { ReactNode } from 'react';
-import { Bike, History, LayoutDashboard, LogOut, Truck, Users } from 'lucide-react';
+import { Bike, History, LayoutDashboard, LogOut, Truck, Users, Wallet } from 'lucide-react';
 import EstadoVivo from './EstadoVivo';
 import PieDePagina from './PieDePagina';
 import type { Rol, Usuario } from '../tipos';
 
-export type RutaApp = 'pedidos' | 'tablero' | 'historial' | 'transportistas' | 'usuarios';
+export type RutaApp = 'pedidos' | 'tablero' | 'caja' | 'historial' | 'transportistas' | 'usuarios';
 
 interface ItemMenu {
   ruta: RutaApp;
@@ -21,6 +21,7 @@ interface ItemMenu {
 const MENU: ItemMenu[] = [
   { ruta: 'pedidos', etiqueta: 'Pedidos', icono: <Truck className="h-5 w-5" /> },
   { ruta: 'tablero', etiqueta: 'Tablero', icono: <LayoutDashboard className="h-5 w-5" /> },
+  { ruta: 'caja', etiqueta: 'Cierre de Caja', icono: <Wallet className="h-5 w-5" /> },
   { ruta: 'historial', etiqueta: 'Historial', icono: <History className="h-5 w-5" /> },
   { ruta: 'transportistas', etiqueta: 'Transportistas', icono: <Bike className="h-5 w-5" /> },
   { ruta: 'usuarios', etiqueta: 'Usuarios', icono: <Users className="h-5 w-5" />, soloAdmin: true },

@@ -39,6 +39,10 @@ export interface Pedido extends Registro {
   clienteTelefono: string;
   destino: string;
   tiempoEstimado: number | string;
+  /** Dinero a cobrar por el pedido (domicilio o producto). */
+  valor: number | string;
+  /** 'efectivo' | 'transferencia'. */
+  metodoPago: string;
   notas: string;
   estado: EstadoPedido;
   transportistaId: string;

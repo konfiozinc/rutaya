@@ -168,6 +168,8 @@ export const crearPedido = (p: {
   cliente: string;
   destino: string;
   tiempoEstimado: number;
+  valor?: number;
+  metodoPago?: string;
   notas?: string;
   clienteTelefono?: string;
   transportistaId?: string;

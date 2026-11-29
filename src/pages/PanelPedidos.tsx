@@ -66,6 +66,8 @@ export default function PanelPedidos() {
   const [telefonoCliente, setTelefonoCliente] = useState('');
   const [destino, setDestino] = useState('');
   const [tiempo, setTiempo] = useState(30);
+  const [valor, setValor] = useState('');
+  const [metodoPago, setMetodoPago] = useState('efectivo');
   const [notas, setNotas] = useState('');
   const [verNotas, setVerNotas] = useState(false);
   const [errorForm, setErrorForm] = useState('');
@@ -163,11 +165,16 @@ export default function PanelPedidos() {
 
   const destinoEsEnlace = /^https?:\/\//i.test(destino.trim());
 
+  /** Valor a cobrar: se ignoran puntos, comas y símbolos de moneda. */
+  const valorNumerico = Math.max(0, Number(String(valor).replace(/\D/g, '')) || 0);
+
   function limpiarFormulario() {
     setCliente('');
     setTelefonoCliente('');
     setDestino('');
     setTiempo(30);
+    setValor('');
+    setMetodoPago('efectivo');
     setNotas('');
     setVerNotas(false);
     setErrorForm('');
@@ -195,6 +202,8 @@ export default function PanelPedidos() {
         clienteTelefono: telefonoCliente.trim() || undefined,
         destino: destino.trim(),
         tiempoEstimado: Number(tiempo),
+        valor: valorNumerico,
+        metodoPago: metodoPago,
         notas: notas.trim() || undefined,
         transportistaId: transportista?.id,
       });
@@ -451,6 +460,51 @@ export default function PanelPedidos() {
                   <span className="text-sm text-secundario">min</span>
                 </div>
               </div>
+            </div>
+
+            {/* Cobro del pedido */}
+            <div>
+              <label htmlFor="valor" className="text-sm font-semibold text-tinta">
+                Valor a cobrar
+              </label>
+              <div className="mt-1 flex gap-2">
+                <div className="flex min-h-[48px] flex-1 items-center gap-2 rounded-boton border border-borde bg-white px-3">
+                  <span className="text-base font-bold text-secundario">$</span>
+                  <input
+                    id="valor"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={valor}
+                    onChange={(e) => setValor(e.target.value)}
+                    placeholder="20.000"
+                    className="tnum w-full bg-transparent text-base font-bold text-[#0F172A] outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {[
+                  { id: 'efectivo', etiqueta: 'Efectivo' },
+                  { id: 'transferencia', etiqueta: 'Transferencia' },
+                ].map((opcion) => (
+                  <button
+                    key={opcion.id}
+                    type="button"
+                    onClick={() => setMetodoPago(opcion.id)}
+                    aria-pressed={metodoPago === opcion.id}
+                    className={`min-h-[48px] rounded-boton border text-sm font-bold transition-colors ${
+                      metodoPago === opcion.id
+                        ? 'border-primario bg-primario text-white'
+                        : 'border-borde bg-white text-tinta hover:border-primario/50'
+                    }`}
+                  >
+                    {opcion.etiqueta}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1 text-xs text-secundario">
+                Se usa en el Cierre de Caja para saber cuánto se recaudó y por qué medio.
+              </p>
             </div>
 
             <div>

@@ -300,7 +300,6 @@ export function textoDiagnostico(informe: DiagnosticoPush): string {
     'Alcance: ' + (sw.alcance || '—'),
     'Script: ' + (sw.script || '—'),
     'Service worker que controla esta página: ' + (sw.controlador || '—'),
-    'Otros proyectos en el mismo dominio: ' + (sw.otrosProyectos.length ? sw.otrosProyectos.join(', ') : 'ninguno'),
     'Suscripción push: ' + (informe.push.suscripcion ? 'sí' : 'no') + (informe.push.error ? ' · error: ' + informe.push.error : ''),
     'Token guardado en el celular: ' + (informe.tokenGuardado ? 'sí' : 'no'),
     'Configuración de Firebase: ' + (informe.configurado ? 'ok' : 'FALTA'),
