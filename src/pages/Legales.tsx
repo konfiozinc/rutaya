@@ -147,7 +147,7 @@ export function Privacidad() {
         <Lista
           items={[
             'Cuándo se lee: solo cuando el transportista toca «ESTOY LIBRE», nunca en segundo plano ni de forma continua.',
-            'Para qué: el servidor mide la distancia en línea recta entre su posición y el punto de despacho. Si supera el radio permitido (250 metros), no puede entrar a la fila.',
+            'Para qué: el servidor mide la distancia en línea recta entre su posición y el punto de despacho. Si supera el radio permitido (300 metros), no puede entrar a la fila.',
             'Qué se guarda: el resultado (dentro o fuera del punto y la distancia aproximada) y el momento del turno. No se guarda un historial de recorridos ni se rastrea el trayecto del viaje.',
             'Con quién se comparte: con nadie. La ubicación no se envía a terceros ni se usa para publicidad.',
             'Control: el transportista puede negar el permiso de ubicación en cualquier momento; si lo niega, la aplicación se lo indica y no puede entrar a la fila.',

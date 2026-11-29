@@ -25,6 +25,7 @@ import {
   designar,
   entregado,
   mensajeDeError,
+  tarifa as leerTarifa,
 } from '../api';
 import type {
   ListaRespuesta,
@@ -43,6 +44,7 @@ import {
   minutosTexto,
   numeroPedido,
   urlMapa,
+  dinero,
   DESTINO_POR_DEFECTO,
 } from '../utils/formato';
 import { minutosDesde } from '../utils/fechas';
@@ -54,6 +56,9 @@ const CLAVE_TRANSPORTISTAS = claveLista('transportistas', OPTS_TRANSPORTISTAS);
 const CLAVE_PEDIDOS = claveLista('pedidos', OPTS_PEDIDOS);
 
 const TIEMPOS_RAPIDOS = [15, 20, 30, 45, 60];
+
+/** Se recuerda la tarifa fija para que el formulario abra con el valor puesto. */
+const CLAVE_TARIFA = 'tarifa-por-defecto';
 
 function estaActivo(valor: boolean | string | number): boolean {
   if (valor === true || valor === 1) return true;
@@ -73,7 +78,11 @@ export default function PanelPedidos() {
   const [telefonoCliente, setTelefonoCliente] = useState('');
   const [destino, setDestino] = useState(DESTINO_POR_DEFECTO);
   const [tiempo, setTiempo] = useState(30);
-  const [valor, setValor] = useState('');
+  const [tarifaFija, setTarifaFija] = useState<number | null>(() => leerCache<number>(CLAVE_TARIFA));
+  const [valor, setValor] = useState(() => {
+    const guardada = leerCache<number>(CLAVE_TARIFA);
+    return guardada ? String(guardada) : '';
+  });
   const [metodoPago, setMetodoPago] = useState('efectivo');
   const [notas, setNotas] = useState('');
   const [verNotas, setVerNotas] = useState(false);
@@ -158,6 +167,28 @@ export default function PanelPedidos() {
 
   const { refrescar } = useRefrescoVivo(consultar, 8000);
 
+  /* Tarifa fija del viaje: si el negocio la guardó, el valor ya viene puesto. */
+  useEffect(() => {
+    let vigente = true;
+    void (async () => {
+      try {
+        const datos = await leerTarifa();
+        if (!vigente) return;
+        const guardada = datos.tarifaPorDefecto;
+        setTarifaFija(guardada);
+        if (guardada) {
+          guardarCache(CLAVE_TARIFA, guardada);
+          setValor((actual) => (String(actual).trim() === '' ? String(guardada) : actual));
+        }
+      } catch (problema) {
+        // sin tarifa fija el operador escribe el valor como siempre
+      }
+    })();
+    return () => {
+      vigente = false;
+    };
+  }, []);
+
   /* ---------------- Formulario ---------------- */
 
   /** El teléfono del cliente es obligatorio: se exigen al menos 7 dígitos. */
@@ -180,7 +211,7 @@ export default function PanelPedidos() {
     setTelefonoCliente('');
     setDestino(DESTINO_POR_DEFECTO);
     setTiempo(30);
-    setValor('');
+    setValor(tarifaFija ? String(tarifaFija) : '');
     setMetodoPago('efectivo');
     setNotas('');
     setVerNotas(false);
@@ -472,7 +503,7 @@ export default function PanelPedidos() {
             {/* Cobro del pedido */}
             <div>
               <label htmlFor="valor" className="text-sm font-semibold text-tinta">
-                Valor a cobrar
+                Tarifa del viaje
               </label>
               <div className="mt-1 flex gap-2">
                 <div className="flex min-h-[48px] flex-1 items-center gap-2 rounded-boton border border-borde bg-white px-3">
@@ -483,11 +514,29 @@ export default function PanelPedidos() {
                     autoComplete="off"
                     value={valor}
                     onChange={(e) => setValor(e.target.value)}
-                    placeholder="20.000"
+                    placeholder={tarifaFija ? String(tarifaFija) : '20.000'}
                     className="tnum w-full bg-transparent text-base font-bold text-[#0F172A] outline-none"
                   />
                 </div>
+                {tarifaFija && Number(String(valor).replace(/\D/g, '')) !== tarifaFija && (
+                  <button
+                    type="button"
+                    onClick={() => setValor(String(tarifaFija))}
+                    className="min-h-[48px] shrink-0 rounded-boton border border-borde bg-white px-3 text-xs font-bold text-primario"
+                  >
+                    Volver a {dinero(tarifaFija)}
+                  </button>
+                )}
               </div>
+              {tarifaFija ? (
+                <p className="mt-1 text-xs font-semibold text-libre">
+                  Tarifa fija del viaje: {dinero(tarifaFija)} (ya viene puesta; puedes cambiarla).
+                </p>
+              ) : (
+                <p className="mt-1 text-xs text-secundario">
+                  Escribe lo que se cobra en esta carrera.
+                </p>
+              )}
 
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {[

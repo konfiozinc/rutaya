@@ -182,6 +182,19 @@ export const fijarPunto = (p: {
 export const restablecerPunto = () =>
   api<{ punto: PuntoDespacho; restablecidoEn: string }>('restablecerPunto');
 
+/** Tarifa fija del viaje (null si el operador la escribe a mano). */
+export const tarifa = () => api<{ tarifaPorDefecto: number | null }>('tarifa');
+
+/** El administrador fija la tarifa fija; con valor 0 o vacío la quita. */
+export const fijarTarifa = (valor: number | null) =>
+  api<{
+    tarifaPorDefecto: number | null;
+    modo: 'fija' | 'manual';
+    mensaje: string;
+    fijadaEn?: string;
+    por?: string;
+  }>('fijarTarifa', { valor: valor === null ? '' : valor });
+
 export const noDisponible = () => api<{ transportista: Transportista }>('noDisponible');
 
 export const entregado = (opciones: { libre?: boolean; transportistaId?: string } = {}) =>

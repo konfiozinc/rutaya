@@ -60,9 +60,9 @@ const CLAVE_PUNTO = 'punto-despacho';
 const PUNTO_DE_RESPALDO: PuntoDespacho = {
   nombre: 'Panadería Cabañas',
   direccion: 'Cra 73 # 25a-62, Barrio París, Medellín',
-  lat: 6.2442,
-  lng: -75.5812,
-  radioMetros: 250,
+  lat: 6.3142402,
+  lng: -75.5784407,
+  radioMetros: 300,
   activa: true,
   exacto: false,
 };

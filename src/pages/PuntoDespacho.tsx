@@ -2,35 +2,63 @@
  * RutaYa · punto de despacho (solo administrador).
  *
  * RutaYa despacha viajes desde un sitio fijo (la Panadería Cabañas). Aquí el
- * dueño fija ese punto con las coordenadas del teléfono que tiene en la mano:
- * se para en la panadería, toca el botón y queda guardado. No hay que editar
- * latitud ni longitud a mano.
+ * dueño fija ese punto de dos maneras: con el GPS del teléfono estando en la
+ * panadería, o escribiendo la latitud y la longitud que copió de Google Maps.
+ * También decide si el viaje tiene tarifa fija.
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, MapPin, Navigation, Store } from 'lucide-react';
-import { ApiError, fijarPunto, mensajeDeError, puntoDespacho, restablecerPunto } from '../api';
+import { AlertTriangle, Banknote, CheckCircle2, MapPin, Navigation, Store } from 'lucide-react';
+import {
+  fijarPunto,
+  fijarTarifa,
+  mensajeDeError,
+  puntoDespacho,
+  restablecerPunto,
+  tarifa as leerTarifa,
+} from '../api';
 import type { PuntoDespacho } from '../tipos';
 import { avisar } from '../components/Aviso';
 import { guardarCache, leerCache } from '../store';
 import { obtenerUbicacion, urlPunto } from '../utils/geo';
+import { dinero } from '../utils/formato';
 
 const CLAVE_PUNTO = 'punto-despacho';
+const CLAVE_TARIFA = 'tarifa-por-defecto';
+
+/** Lee un número escrito a mano ("6,31" o "6.31"). Devuelve null si no sirve. */
+function numeroEscrito(valor: string): number | null {
+  const limpio = String(valor || '').replace(',', '.').trim();
+  if (!limpio) return null;
+  const n = Number(limpio);
+  return isFinite(n) ? n : null;
+}
 
 export default function PuntoDespachoScreen() {
   const [punto, setPunto] = useState<PuntoDespacho | null>(() => leerCache<PuntoDespacho>(CLAVE_PUNTO));
-  const [radio, setRadio] = useState<number>(250);
+  const [radio, setRadio] = useState<number>(300);
   const [cargando, setCargando] = useState(true);
   const [ubicando, setUbicando] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
-  const [previa, setPrevia] = useState<{ lat: number; lng: number; precision: number } | null>(null);
+  const [previa, setPrevia] = useState<{ lat: number; lng: number; origen: 'gps' | 'manual'; precision?: number } | null>(null);
+
+  /* Escritura manual de las coordenadas. */
+  const [latTexto, setLatTexto] = useState('');
+  const [lngTexto, setLngTexto] = useState('');
+
+  /* Tarifa fija. */
+  const [tarifaGuardada, setTarifaGuardada] = useState<number | null>(() => leerCache<number>(CLAVE_TARIFA));
+  const [tarifaTexto, setTarifaTexto] = useState('');
+  const [guardandoTarifa, setGuardandoTarifa] = useState(false);
 
   const cargar = useCallback(async () => {
     try {
       const datos = await puntoDespacho();
       setPunto(datos.punto);
-      setRadio(Number(datos.punto.radioMetros) || 250);
+      setRadio(Number(datos.punto.radioMetros) || 300);
+      setLatTexto(String(datos.punto.lat));
+      setLngTexto(String(datos.punto.lng));
       guardarCache(CLAVE_PUNTO, datos.punto);
       setError('');
     } catch (problema) {
@@ -40,9 +68,22 @@ export default function PuntoDespachoScreen() {
     }
   }, []);
 
+  const cargarTarifa = useCallback(async () => {
+    try {
+      const datos = await leerTarifa();
+      const valor = datos.tarifaPorDefecto;
+      setTarifaGuardada(valor);
+      setTarifaTexto(valor ? String(valor) : '');
+      if (valor) guardarCache(CLAVE_TARIFA, valor);
+    } catch (problema) {
+      // sin tarifa la pantalla sigue sirviendo; el operador la escribe a mano
+    }
+  }, []);
+
   useEffect(() => {
     void cargar();
-  }, [cargar]);
+    void cargarTarifa();
+  }, [cargar, cargarTarifa]);
 
   /** Lee el GPS del teléfono y lo deja listo para guardar. */
   async function usarMiUbicacion() {
@@ -51,7 +92,9 @@ export default function PuntoDespachoScreen() {
     setError('');
     try {
       const ubicacion = await obtenerUbicacion();
-      setPrevia(ubicacion);
+      setPrevia({ lat: ubicacion.lat, lng: ubicacion.lng, origen: 'gps', precision: ubicacion.precision });
+      setLatTexto(String(ubicacion.lat));
+      setLngTexto(String(ubicacion.lng));
       avisar('Ubicación leída. Revisa el mapa y guarda.', 'info');
     } catch (problema) {
       const mensaje = problema instanceof Error ? problema.message : 'No pudimos leer tu ubicación.';
@@ -60,6 +103,29 @@ export default function PuntoDespachoScreen() {
     } finally {
       setUbicando(false);
     }
+  }
+
+  /** Toma las coordenadas escritas a mano (las de Google Maps). */
+  function usarCoordenadasEscritas() {
+    const lat = numeroEscrito(latTexto);
+    const lng = numeroEscrito(lngTexto);
+
+    if (lat === null || lng === null) {
+      setError('Escribe la latitud y la longitud con números, por ejemplo 6.3142402 y -75.5784407.');
+      return;
+    }
+    if (Math.abs(lat) > 90) {
+      setError('La latitud debe estar entre -90 y 90.');
+      return;
+    }
+    if (Math.abs(lng) > 180) {
+      setError('La longitud debe estar entre -180 y 180.');
+      return;
+    }
+
+    setError('');
+    setPrevia({ lat, lng, origen: 'manual' });
+    avisar('Coordenadas listas. Confirma en el mapa y guarda.', 'info');
   }
 
   async function guardar() {
@@ -71,6 +137,8 @@ export default function PuntoDespachoScreen() {
       setPunto(datos.punto);
       guardarCache(CLAVE_PUNTO, datos.punto);
       setPrevia(null);
+      setLatTexto(String(datos.punto.lat));
+      setLngTexto(String(datos.punto.lng));
       avisar('Punto de despacho guardado', 'ok');
     } catch (problema) {
       setError(mensajeDeError(problema));
@@ -87,7 +155,9 @@ export default function PuntoDespachoScreen() {
     try {
       const datos = await restablecerPunto();
       setPunto(datos.punto);
-      setRadio(Number(datos.punto.radioMetros) || 250);
+      setRadio(Number(datos.punto.radioMetros) || 300);
+      setLatTexto(String(datos.punto.lat));
+      setLngTexto(String(datos.punto.lng));
       guardarCache(CLAVE_PUNTO, datos.punto);
       setPrevia(null);
       avisar('Se volvió al punto de referencia del sistema', 'info');
@@ -98,6 +168,26 @@ export default function PuntoDespachoScreen() {
       setGuardando(false);
     }
   }
+
+  async function guardarTarifa(valor: number | null) {
+    if (guardandoTarifa) return;
+    setGuardandoTarifa(true);
+    setError('');
+    try {
+      const datos = await fijarTarifa(valor);
+      setTarifaGuardada(datos.tarifaPorDefecto);
+      setTarifaTexto(datos.tarifaPorDefecto ? String(datos.tarifaPorDefecto) : '');
+      if (datos.tarifaPorDefecto) guardarCache(CLAVE_TARIFA, datos.tarifaPorDefecto);
+      avisar(datos.mensaje, 'ok');
+    } catch (problema) {
+      setError(mensajeDeError(problema));
+      avisar(mensajeDeError(problema), 'error');
+    } finally {
+      setGuardandoTarifa(false);
+    }
+  }
+
+  const tarifaNumerica = numeroEscrito(tarifaTexto);
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
@@ -166,11 +256,11 @@ export default function PuntoDespachoScreen() {
       <section className="rounded-tarjeta border border-borde bg-superficie p-4 shadow-suave">
         <h2 className="flex items-center gap-2 font-titulo text-lg font-extrabold">
           <MapPin className="h-5 w-5 text-libre" />
-          Fijar el punto desde mi teléfono
+          Cambiar el punto
         </h2>
         <p className="mt-1 text-sm text-secundario">
-          Párate en la panadería con este teléfono en la mano y toca el botón. Las coordenadas
-          quedan guardadas para todos los transportistas.
+          Dos maneras: con el GPS del teléfono estando en la panadería, o escribiendo las
+          coordenadas que copiaste de Google Maps.
         </p>
 
         <button
@@ -183,15 +273,63 @@ export default function PuntoDespachoScreen() {
           {ubicando ? 'Leyendo tu ubicación…' : 'Usar mi ubicación actual'}
         </button>
 
+        {/* Coordenadas escritas a mano */}
+        <div className="mt-4 rounded-boton border border-borde bg-lienzo p-3">
+          <p className="text-sm font-bold text-tinta">Escribir las coordenadas</p>
+          <p className="mt-0.5 text-xs text-secundario">
+            En Google Maps: mantén pulsado el sitio, copia el par de números y pégalo aquí.
+          </p>
+
+          <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <label htmlFor="latitud" className="text-sm">
+              <span className="font-semibold text-tinta">Latitud</span>
+              <input
+                id="latitud"
+                inputMode="decimal"
+                autoComplete="off"
+                value={latTexto}
+                onChange={(e) => setLatTexto(e.target.value)}
+                placeholder="6.3142402"
+                className="tnum mt-1 min-h-[48px] w-full rounded-boton border border-borde bg-white px-3 text-base outline-none focus:border-primario"
+              />
+            </label>
+            <label htmlFor="longitud" className="text-sm">
+              <span className="font-semibold text-tinta">Longitud</span>
+              <input
+                id="longitud"
+                inputMode="decimal"
+                autoComplete="off"
+                value={lngTexto}
+                onChange={(e) => setLngTexto(e.target.value)}
+                placeholder="-75.5784407"
+                className="tnum mt-1 min-h-[48px] w-full rounded-boton border border-borde bg-white px-3 text-base outline-none focus:border-primario"
+              />
+            </label>
+          </div>
+
+          <button
+            type="button"
+            onClick={usarCoordenadasEscritas}
+            className="mt-2 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-boton border-2 border-primario px-4 text-sm font-extrabold text-primario"
+          >
+            <CheckCircle2 className="h-4 w-4" />
+            Usar estas coordenadas
+          </button>
+        </div>
+
         {previa && (
           <div className="mt-3 rounded-boton border border-libre/40 bg-librefondo p-3">
-            <p className="text-sm font-bold text-libre">Ubicación leída</p>
+            <p className="text-sm font-bold text-libre">
+              {previa.origen === 'gps' ? 'Ubicación del teléfono' : 'Coordenadas escritas'}
+            </p>
             <p className="tnum mt-1 text-xs font-semibold text-tinta">
               {previa.lat.toFixed(6)}, {previa.lng.toFixed(6)}
             </p>
-            <p className="mt-0.5 text-xs text-secundario">
-              Precisión del teléfono: ±{previa.precision} m
-            </p>
+            {previa.origen === 'gps' && previa.precision !== undefined && (
+              <p className="mt-0.5 text-xs text-secundario">
+                Precisión del teléfono: ±{previa.precision} m
+              </p>
+            )}
             <a
               href={urlPunto(previa.lat, previa.lng)}
               target="_blank"
@@ -218,7 +356,7 @@ export default function PuntoDespachoScreen() {
               <span className="text-sm text-secundario">metros</span>
             </div>
             <p className="mt-1 text-xs text-secundario">
-              Con 250 m nadie tiene que estar pegado al mostrador. Súbelo si la señal del GPS es
+              Con 300 m nadie tiene que estar pegado al mostrador. Súbelo si la señal del GPS es
               imprecisa en el barrio.
             </p>
 
@@ -240,6 +378,69 @@ export default function PuntoDespachoScreen() {
             {error}
           </p>
         )}
+      </section>
+
+      {/* Tarifa fija */}
+      <section className="rounded-tarjeta border border-borde bg-superficie p-4 shadow-suave">
+        <h2 className="flex items-center gap-2 font-titulo text-lg font-extrabold">
+          <Banknote className="h-5 w-5 text-libre" />
+          Tarifa del viaje
+        </h2>
+        <p className="mt-1 text-sm text-secundario">
+          Si todos los viajes valen lo mismo, guárdalo aquí: al despachar el valor ya viene puesto y
+          el operador solo toca «Despachar». Si lo dejas vacío, el operador escribe la tarifa en
+          cada carrera.
+        </p>
+
+        <p
+          className={`mt-2 inline-block rounded-full px-2 py-0.5 text-[11px] font-bold uppercase ${
+            tarifaGuardada
+              ? 'bg-librefondo text-libre'
+              : 'bg-blanco text-secundario'
+          }`}
+        >
+          {tarifaGuardada ? 'Tarifa fija: ' + dinero(tarifaGuardada) : 'La escribe el operador'}
+        </p>
+
+        <label htmlFor="tarifa" className="mt-3 block text-sm font-semibold text-tinta">
+          Valor del viaje
+        </label>
+        <div className="mt-1 flex items-center gap-2">
+          <div className="flex min-h-[48px] flex-1 items-center gap-2 rounded-boton border border-borde bg-white px-3">
+            <span className="text-base font-bold text-secundario">$</span>
+            <input
+              id="tarifa"
+              inputMode="numeric"
+              autoComplete="off"
+              value={tarifaTexto}
+              onChange={(e) => setTarifaTexto(e.target.value)}
+              placeholder="5000"
+              className="tnum w-full bg-transparent text-base font-bold text-[#0F172A] outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => void guardarTarifa(tarifaNumerica && tarifaNumerica > 0 ? tarifaNumerica : null)}
+            disabled={guardandoTarifa || !(tarifaNumerica && tarifaNumerica > 0)}
+            className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-boton bg-primario px-4 text-sm font-extrabold text-white disabled:opacity-50"
+          >
+            <CheckCircle2 className="h-4 w-4" />
+            {guardandoTarifa ? 'Guardando…' : 'Guardar tarifa fija'}
+          </button>
+          {tarifaGuardada && (
+            <button
+              type="button"
+              onClick={() => void guardarTarifa(null)}
+              disabled={guardandoTarifa}
+              className="min-h-[48px] rounded-boton border border-borde bg-white px-3 text-sm font-bold text-secundario disabled:opacity-60"
+            >
+              Quitar
+            </button>
+          )}
+        </div>
       </section>
 
       <p className="px-1 text-xs text-secundario">

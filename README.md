@@ -145,27 +145,41 @@ Jerusalén**.
 2. Cada transportista toca **“Soy transportista nuevo”** y se registra con nombre, CI,
    teléfono y correo. **Nadie usa contraseña:** llega un PIN de 6 dígitos al correo.
 3. El transportista **llega a la panadería** y toca **ESTOY LIBRE**: la app lee su GPS,
-   el backend mide la distancia y solo lo deja entrar a la fila si está a menos de 250 m.
+   el backend mide la distancia y solo lo deja entrar a la fila si está a menos de 300 m.
    Si está lejos responde: «No puedes entrar a la fila. Debes estar en la Panadería
    Cabañas para hacer el turno.»
 4. El operador escribe **pasajero**, **teléfono**, **destino** (ya viene «La Nueva
    Jerusalén») y **tiempo estimado**, y toca **Despachar** en el primero de la fila
-   (o `Ctrl + Enter`).
+   (o `Ctrl + Enter`). Si el negocio guardó una **tarifa fija**, el valor ya viene puesto.
 5. Al transportista le suena la alarma y le aparece la carrera a pantalla completa.
 6. Al terminar toca **FINALIZAR VIAJE** y elige si queda libre o no disponible.
 
-### El punto de despacho se fija desde el teléfono
+### El punto de despacho y la tarifa (menú Punto de despacho, `#/punto`)
 
-Menú **Punto de despacho** (solo admin), ruta `#/punto`:
+**Coordenadas por defecto:** `6.3142402, -75.5784407` (Panadería Cabañas, tomadas en
+Google Maps) y **radio de 300 m**.
 
-1. Párate en la panadería con el teléfono en la mano.
-2. Toca **Usar mi ubicación actual** y confirma el mapa.
-3. Ajusta el **radio** (250 m por defecto) y toca **Guardar este punto**.
+Para cambiarlas hay dos caminos:
 
-No hay que editar latitud ni longitud a mano ni volver a publicar el backend: las
-coordenadas quedan en las Propiedades del script (`punto_lat`, `punto_lng`,
-`punto_radio`) y mandan sobre las de referencia del código. **Volver al de
-referencia** las borra.
+1. **Con el GPS:** párate en la panadería, toca **Usar mi ubicación actual**, confirma en
+   el mapa, ajusta el radio y **Guardar este punto**.
+2. **A mano:** escribe **Latitud** y **Longitud** (las que copiaste de Google Maps), toca
+   **Usar estas coordenadas** y luego **Guardar este punto**.
+
+Lo guardado vive en las Propiedades del script (`punto_lat`, `punto_lng`, `punto_radio`,
+`tarifa_por_defecto`) y **manda sobre el código**: no hace falta republicar el backend para
+cambiar coordenadas ni tarifa desde la app. **Volver al de referencia** borra lo guardado y
+vuelve a las coordenadas del código.
+
+### Tarifa del viaje
+
+- **Si el viaje vale siempre lo mismo:** escribe el valor en *Tarifa del viaje* →
+  **Guardar tarifa fija**. El formulario de despacho abre con ese valor puesto y el
+  operador solo toca **Despachar**.
+- **Si cambia según el pasajero, la hora o el vehículo:** deja la tarifa vacía (o toca
+  **Quitar**). El operador escribe el valor en cada carrera, como antes.
+- En ambos casos el operador puede cambiar el valor de una carrera concreta, y escribir
+  `0` deja el viaje sin cobro.
 
 ---
 
