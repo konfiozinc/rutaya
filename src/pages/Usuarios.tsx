@@ -392,8 +392,8 @@ export default function Usuarios() {
           )}
 
           <p className="mt-2 text-[11px] text-secundario">
-            Requiere que el backend esté en la versión 1.3.0. Si sale «la acción no existe», falta
-            reponer el Apps Script.
+            Necesita que el Apps Script esté publicado (la actual es la 1.8.0). Si sale «acción no
+            permitida», falta pegar el código y crear la nueva versión.
           </p>
         </div>
       </section>
