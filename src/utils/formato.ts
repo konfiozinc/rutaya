@@ -65,12 +65,75 @@ export function esEnlace(texto: string | null | undefined): boolean {
   return /^https?:\/\//i.test(String(texto || '').trim());
 }
 
+/** País que se agrega al destino escrito para que Google Maps no se vaya a otro lado. */
+export const PAIS_MAPA = 'Colombia';
+
+/**
+ * Nombres que, si ya vienen escritos en el destino, hacen innecesario el sufijo
+ * (para no escribir "…, Bogotá, Colombia" ni "…, Colombia, Colombia").
+ */
+const MENCIONES_MAPA = [
+  'colombia',
+  'bogota',
+  'medellin',
+  'cali',
+  'barranquilla',
+  'cartagena',
+  'cucuta',
+  'bucaramanga',
+  'pereira',
+  'santa marta',
+  'ibague',
+  'villavicencio',
+  'manizales',
+  'pasto',
+  'neiva',
+  'armenia',
+  'monteria',
+  'valledupar',
+  'sincelejo',
+  'tunja',
+  'popayan',
+  'riohacha',
+  'quibdo',
+  'florencia',
+  'yopal',
+  'soacha',
+  'bello',
+  'envigado',
+  'itagui',
+  'palmira',
+  'buenaventura',
+  'soledad',
+];
+
+/** Minúsculas y sin tildes, para comparar sin depender de cómo se escriba. */
+function normalizarTexto(texto: string): string {
+  return texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+/** ¿El destino ya dice la ciudad o el país? */
+function yaTieneContexto(destino: string): boolean {
+  const n = normalizarTexto(destino);
+  return MENCIONES_MAPA.some((mencion) => new RegExp('(^|[^a-z])' + mencion + '($|[^a-z])').test(n));
+}
+
+/**
+ * Texto que se manda a Google Maps: al destino escrito se le agrega el país
+ * si no lo menciona, para que "Barrio París" no acabe en otro continente.
+ */
+export function destinoParaMapa(destino: string | null | undefined): string {
+  const d = String(destino || '').replace(/\s+/g, ' ').trim();
+  if (!d) return '';
+  return yaTieneContexto(d) ? d : d + ', ' + PAIS_MAPA;
+}
+
 /** Enlace de Google Maps para el destino (link o dirección escrita). */
 export function urlMapa(destino: string | null | undefined): string {
   const d = String(destino || '').trim();
   if (!d) return '';
   if (esEnlace(d)) return d;
-  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(d);
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(destinoParaMapa(d));
 }
 
 /** "esperando hace 12 min" / "recién entró a la fila". */

@@ -37,7 +37,7 @@ import { claveLista, guardarCache, leerCache } from '../store';
 import { avisar } from '../components/Aviso';
 import FilaLibres from '../components/FilaLibres';
 import TarjetaTransportista from '../components/TarjetaTransportista';
-import { minutosTexto, numeroPedido, urlMapa } from '../utils/formato';
+import { destinoParaMapa, minutosTexto, numeroPedido, urlMapa } from '../utils/formato';
 import { minutosDesde } from '../utils/fechas';
 import { useRefrescoVivo } from '../utils/useRefrescoVivo';
 
@@ -347,9 +347,16 @@ export default function PanelPedidos() {
                 value={destino}
                 onChange={(e) => setDestino(e.target.value)}
                 rows={2}
-                placeholder="Av. Mariscal casa 1111"
+                placeholder="Calle 45 #12-30, Bogotá"
+                aria-describedby="destino-ayuda"
                 className="mt-1 w-full resize-none rounded-boton border border-borde bg-white px-3 py-2 text-base outline-none focus:border-primario"
               />
+
+              <p id="destino-ayuda" className="mt-1 text-xs text-secundario">
+                Sugerencia: para barrios con nombres comunes, incluye la ciudad o pega el link de
+                Google Maps.
+              </p>
+
               {destinoEsEnlace && (
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
                   <span className="inline-flex items-center gap-1 font-semibold text-primario">
@@ -366,6 +373,15 @@ export default function PanelPedidos() {
                     Probar enlace
                   </a>
                 </div>
+              )}
+
+              {!destinoEsEnlace && destino.trim() !== '' && (
+                <p className="mt-1 flex items-start gap-1 text-xs text-secundario">
+                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    Se buscará en el mapa: <span className="font-semibold text-tinta">«{destinoParaMapa(destino)}»</span>
+                  </span>
+                </p>
               )}
             </div>
 
