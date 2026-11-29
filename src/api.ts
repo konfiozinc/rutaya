@@ -189,6 +189,17 @@ export const crearTransportista = (p: {
   email: string;
 }) => api<{ usuario: Usuario; transportista: Transportista }>('crearTransportista', p);
 
+/** Diagnóstico del push (solo admin): manda un aviso de prueba a los tokens guardados. */
+export const probarPush = () =>
+  api<{
+    total: number;
+    conToken: number;
+    accesoFcm: boolean;
+    enviados: number;
+    detalle: Array<{ nombre: string; enviado: boolean }>;
+    mensaje: string;
+  }>('probarPush');
+
 /* ------------------------------------------------------------------ */
 /* Ayudas                                                              */
 /* ------------------------------------------------------------------ */

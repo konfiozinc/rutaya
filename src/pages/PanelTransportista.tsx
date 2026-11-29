@@ -30,7 +30,7 @@ import { avisar } from '../components/Aviso';
 import NuevaCarrera from '../components/NuevaCarrera';
 import EstadoVivo from '../components/EstadoVivo';
 import PieDePagina from '../components/PieDePagina';
-import { activarPush, soportePush, tokenGuardado, type EstadoPush } from '../push';
+import { activarPush, diagnosticoPush, soportePush, textoDiagnostico, tokenGuardado, type EstadoPush } from '../push';
 import { firebaseConfigurado } from '../firebase-config';
 import { minutosEntre, minutosDesde, formatearHora, formatearFechaHora, esHoy } from '../utils/fechas';
 import {
@@ -66,6 +66,9 @@ export default function PanelTransportista() {
   const [pushGuardado, setPushGuardado] = useState(false);
   const [pushMensaje, setPushMensaje] = useState('');
   const [pushOcupado, setPushOcupado] = useState(false);
+  const [diagnosticoTexto, setDiagnosticoTexto] = useState('');
+  const [diagnosticoCargando, setDiagnosticoCargando] = useState(false);
+  const [diagnosticoCopiado, setDiagnosticoCopiado] = useState(false);
 
   const reducir = useReducedMotion();
   const sacudir = useRef<() => void>(() => {});
@@ -225,8 +228,39 @@ export default function PanelTransportista() {
       if (!silencioso && resultado.guardado === true) {
         avisar('Avisos activados: te sonará aunque tengas el celular bloqueado', 'ok');
       }
+      if (!silencioso && resultado.guardado !== true) {
+        avisar('No se pudo activar el aviso. Toca «Ver diagnóstico».', 'error');
+      }
     } finally {
       if (!silencioso) setPushOcupado(false);
+    }
+  }
+
+  /** Revisa el estado real del navegador y lo muestra en pantalla. */
+  async function verDiagnostico() {
+    if (diagnosticoCargando) return;
+    setDiagnosticoCargando(true);
+    setDiagnosticoCopiado(false);
+    try {
+      const informe = await diagnosticoPush();
+      setDiagnosticoTexto(textoDiagnostico(informe));
+    } catch (problema) {
+      setDiagnosticoTexto(
+        'No se pudo completar el diagnóstico: ' +
+          (problema instanceof Error ? problema.message : String(problema)),
+      );
+    } finally {
+      setDiagnosticoCargando(false);
+    }
+  }
+
+  async function copiarDiagnostico() {
+    try {
+      await navigator.clipboard.writeText(diagnosticoTexto);
+      setDiagnosticoCopiado(true);
+    } catch (problema) {
+      setDiagnosticoCopiado(false);
+      avisar('No se pudo copiar. Toca y mantén el texto para seleccionarlo.', 'info');
     }
   }
 
@@ -645,26 +679,59 @@ export default function PanelTransportista() {
             )}
 
             {/* Avisos con el celular bloqueado (Nivel B: push) */}
-            {(firebaseConfigurado() || pushEstado !== '') && soportePush() && (
-              <div className="mt-3 rounded-tarjeta border border-borde bg-white px-4 py-3">
-                <p className="text-sm font-semibold text-tinta">Avisos con el celular bloqueado</p>
-                <p className="mt-0.5 text-xs text-secundario">
-                  {pushEstado === 'registrado' && pushGuardado
-                    ? 'Activados en este dispositivo.'
-                    : pushMensaje || 'Actívalos para que la carrera te llegue aunque el teléfono esté bloqueado.'}
-                </p>
-                {!(pushEstado === 'registrado' && pushGuardado) && (
+            <div className="mt-3 rounded-tarjeta border border-borde bg-white px-4 py-3">
+              <p className="text-sm font-semibold text-tinta">Avisos con el celular bloqueado</p>
+
+              <p
+                className={`mt-1 rounded-boton px-3 py-2 text-xs font-medium ${
+                  pushEstado === 'registrado' && pushGuardado
+                    ? 'bg-librefondo text-libre'
+                    : pushEstado === ''
+                      ? 'bg-blanco text-secundario'
+                      : 'bg-avisofondo text-aviso'
+                }`}
+              >
+                {pushEstado === 'registrado' && pushGuardado
+                  ? 'Activados en este dispositivo.'
+                  : pushMensaje ||
+                    'Actívalos para que la carrera te llegue aunque el teléfono esté bloqueado.'}
+              </p>
+
+              {!(pushEstado === 'registrado' && pushGuardado) && (
+                <button
+                  type="button"
+                  onClick={() => void activarAvisos()}
+                  disabled={pushOcupado}
+                  className="mt-2 flex min-h-[48px] w-full items-center justify-center rounded-boton bg-primario text-sm font-bold text-white disabled:opacity-60"
+                >
+                  {pushOcupado ? 'Activando…' : 'Activar avisos en segundo plano'}
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => void verDiagnostico()}
+                disabled={diagnosticoCargando}
+                className="mt-2 w-full text-center text-xs font-semibold text-secundario underline underline-offset-2 disabled:opacity-60"
+              >
+                {diagnosticoCargando ? 'Revisando…' : '¿No funciona? Ver diagnóstico'}
+              </button>
+
+              {diagnosticoTexto && (
+                <div className="mt-2 rounded-boton border border-borde bg-lienzo p-3">
+                  <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words text-[11px] leading-relaxed text-tinta">
+                    {diagnosticoTexto}
+                  </pre>
                   <button
                     type="button"
-                    onClick={() => void activarAvisos()}
-                    disabled={pushOcupado}
-                    className="mt-2 flex min-h-[44px] w-full items-center justify-center rounded-boton bg-primario text-sm font-bold text-white disabled:opacity-60"
+                    onClick={() => void copiarDiagnostico()}
+                    className="mt-2 min-h-[40px] w-full rounded-boton border border-borde bg-white text-xs font-bold text-tinta"
                   >
-                    {pushOcupado ? 'Activando…' : 'Activar avisos en segundo plano'}
+                    {diagnosticoCopiado ? 'Copiado ✓' : 'Copiar diagnóstico'}
                   </button>
-                )}
-              </div>
-            )}
+                </div>
+              )}
+            </div>
 
             <PieDePagina compacto />
 

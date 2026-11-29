@@ -5,8 +5,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Plus, ShieldCheck, Trash2, UserCog, Users, X } from 'lucide-react';
-import { createUser, deleteUser, mensajeDeError, updateUser, users } from '../api';
+import { Bell, Plus, ShieldCheck, Trash2, UserCog, Users, X } from 'lucide-react';
+import { createUser, deleteUser, mensajeDeError, probarPush, updateUser, users } from '../api';
 import type { Rol, Usuario } from '../tipos';
 import { useSesion } from '../App';
 import { avisar } from '../components/Aviso';
@@ -27,6 +27,10 @@ export default function Usuarios() {
   const [lista, setLista] = useState<Usuario[]>([]);
   const [cargando, setCargando] = useState(true);
   const [ocupado, setOcupado] = useState(false);
+
+  const [pruebaCargando, setPruebaCargando] = useState(false);
+  const [pruebaTexto, setPruebaTexto] = useState('');
+  const [pruebaBien, setPruebaBien] = useState<boolean | null>(null);
 
   const [alta, setAlta] = useState(false);
   const [nuevo, setNuevo] = useState<{ email: string; nombre: string; rol: Rol }>({
@@ -98,6 +102,43 @@ export default function Usuarios() {
       avisar(mensajeDeError(problema), 'error');
     } finally {
       setOcupado(false);
+    }
+  }
+
+  /** Manda un aviso de prueba a los celulares que ya tienen token guardado. */
+  async function enviarPruebaPush() {
+    if (pruebaCargando) return;
+    setPruebaCargando(true);
+    setPruebaTexto('');
+    setPruebaBien(null);
+    try {
+      const resultado = await probarPush();
+      const lineas = [
+        'Dispositivos con aviso activado: ' + resultado.conToken + ' de ' + resultado.total + ' transportistas',
+        'Servidor autenticado con Firebase: ' + (resultado.accesoFcm ? 'sí' : 'NO'),
+        'Avisos enviados: ' + resultado.enviados,
+      ];
+      if (resultado.detalle && resultado.detalle.length) {
+        lineas.push('');
+        resultado.detalle.forEach((d) => {
+          lineas.push('· ' + d.nombre + ': ' + (d.enviado ? 'enviado' : 'falló'));
+        });
+      }
+      lineas.push('');
+      lineas.push(resultado.mensaje || '');
+      setPruebaTexto(lineas.join('\n'));
+      setPruebaBien(resultado.enviados > 0);
+      avisar(resultado.mensaje || 'Prueba enviada', resultado.enviados > 0 ? 'ok' : 'error');
+    } catch (problema) {
+      const mensaje = mensajeDeError(problema);
+      setPruebaTexto(
+        mensaje +
+          '\n\nSi dice que la acción no existe, falta reponer el Apps Script con la versión 1.3.0.',
+      );
+      setPruebaBien(false);
+      avisar(mensaje, 'error');
+    } finally {
+      setPruebaCargando(false);
     }
   }
 
@@ -316,6 +357,46 @@ export default function Usuarios() {
           </ul>
         </section>
       )}
+
+      {/* Modo de prueba · notificaciones */}
+      <section className="rounded-tarjeta border border-borde bg-superficie shadow-suave">
+        <div className="flex items-center gap-2 border-b border-borde px-4 py-3">
+          <Bell className="h-5 w-5 text-aviso" />
+          <h3 className="font-titulo font-extrabold">Prueba de notificaciones</h3>
+        </div>
+        <div className="px-4 py-3">
+          <p className="text-sm text-secundario">
+            Manda un aviso de prueba a los celulares que ya activaron los avisos. Sirve para saber si
+            el problema está en el celular de cada transportista o en el envío desde el servidor.
+          </p>
+          <button
+            type="button"
+            onClick={() => void enviarPruebaPush()}
+            disabled={pruebaCargando}
+            className="mt-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-boton bg-aviso px-4 text-sm font-bold text-white disabled:opacity-60"
+          >
+            <Bell className="h-4 w-4" />
+            {pruebaCargando ? 'Enviando…' : 'Enviar aviso de prueba'}
+          </button>
+
+          {pruebaTexto && (
+            <div
+              className={`mt-3 rounded-boton border px-3 py-2 ${
+                pruebaBien ? 'border-libre/40 bg-librefondo' : 'border-aviso/40 bg-avisofondo'
+              }`}
+            >
+              <pre className="whitespace-pre-wrap break-words text-[11px] leading-relaxed text-tinta">
+                {pruebaTexto}
+              </pre>
+            </div>
+          )}
+
+          <p className="mt-2 text-[11px] text-secundario">
+            Requiere que el backend esté en la versión 1.3.0. Si sale «la acción no existe», falta
+            reponer el Apps Script.
+          </p>
+        </div>
+      </section>
 
       {/* Alta */}
       <AnimatePresence>
