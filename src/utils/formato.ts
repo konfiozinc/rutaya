@@ -1,0 +1,132 @@
+/**
+ * RutaYa · formatos de la interfaz: número de pedido, minutos, teléfono y mapas.
+ */
+
+/** 13 → "#0013" */
+export function numeroPedido(valor: number | string | null | undefined): string {
+  const n = Math.floor(Number(valor));
+  if (!isFinite(n) || n <= 0) return '#—';
+  return '#' + String(n).padStart(4, '0');
+}
+
+/** Número sin el símbolo de almohadilla: "0013". */
+export function numeroPedidoPlano(valor: number | string | null | undefined): string {
+  return numeroPedido(valor).replace('#', '');
+}
+
+/** 30 → "30 min" */
+export function minutosTexto(valor: number | string | null | undefined): string {
+  const n = Math.round(Number(valor));
+  if (!isFinite(n) || n < 0) return '0 min';
+  return n + ' min';
+}
+
+/** 95 → "1 h 35 min" */
+export function duracionLarga(valor: number | string | null | undefined): string {
+  const total = Math.max(0, Math.round(Number(valor) || 0));
+  const horas = Math.floor(total / 60);
+  const minutos = total % 60;
+  if (horas <= 0) return minutos + ' min';
+  return horas + ' h ' + String(minutos).padStart(2, '0') + ' min';
+}
+
+/** Solo dígitos (para teléfonos). */
+export function soloDigitos(valor: string | null | undefined): string {
+  return String(valor || '').replace(/\D/g, '');
+}
+
+/** Enlace tel: listo para tocar. */
+export function enlaceTel(telefono: string | null | undefined): string {
+  const d = soloDigitos(telefono);
+  return d ? 'tel:' + d : '';
+}
+
+/** Indicativo del país para los enlaces de WhatsApp (57 = Colombia). */
+export const INDICATIVO_PAIS = '57';
+
+/**
+ * Enlace de WhatsApp: limpia espacios, guiones, paréntesis y el signo +,
+ * y antepone el indicativo del país solo si el número no lo trae ya.
+ * Formato final: https://wa.me/57 + el número limpio.
+ */
+export function enlaceWhatsApp(telefono: string | null | undefined, mensaje?: string): string {
+  let limpio = soloDigitos(telefono);
+  if (!limpio) return '';
+  // Si viene con el prefijo internacional 00 (ej. 0057 300…), se quita.
+  if (limpio.startsWith('00')) limpio = limpio.slice(2);
+  if (!limpio) return '';
+  const numero = limpio.startsWith(INDICATIVO_PAIS) ? limpio : INDICATIVO_PAIS + limpio;
+  const texto = mensaje ? '?text=' + encodeURIComponent(mensaje) : '';
+  return 'https://wa.me/' + numero + texto;
+}
+
+/** ¿El texto es un enlace? */
+export function esEnlace(texto: string | null | undefined): boolean {
+  return /^https?:\/\//i.test(String(texto || '').trim());
+}
+
+/** Enlace de Google Maps para el destino (link o dirección escrita). */
+export function urlMapa(destino: string | null | undefined): string {
+  const d = String(destino || '').trim();
+  if (!d) return '';
+  if (esEnlace(d)) return d;
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(d);
+}
+
+/** "esperando hace 12 min" / "recién entró a la fila". */
+export function esperaTexto(minutos: number): string {
+  if (minutos <= 0) return 'recién entró a la fila';
+  if (minutos === 1) return 'esperando hace 1 min';
+  return 'esperando hace ' + minutos + ' min';
+}
+
+/** Texto del tiempo restante de una carrera. */
+export function tiempoRestanteTexto(
+  transcurridos: number,
+  estimado: number,
+): { texto: string; atrasado: boolean; porVencer: boolean } {
+  const diferencia = estimado - transcurridos;
+  if (diferencia >= 0) {
+    return {
+      texto: 'Te quedan ' + diferencia + ' min',
+      atrasado: false,
+      porVencer: diferencia <= Math.max(3, Math.round(estimado * 0.2)),
+    };
+  }
+  return { texto: 'Atrasado ' + Math.abs(diferencia) + ' min', atrasado: true, porVencer: true };
+}
+
+/** Porcentaje (0-100+) de avance de una carrera. */
+export function avancePorcentaje(transcurridos: number, estimado: number): number {
+  if (!estimado || estimado <= 0) return 0;
+  return Math.round((transcurridos / estimado) * 100);
+}
+
+/** Iniciales para el avatar de texto: "Juan Pérez" → "JP". */
+export function iniciales(nombre: string | null | undefined): string {
+  const partes = String(nombre || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!partes.length) return '·';
+  if (partes.length === 1) return partes[0].charAt(0).toUpperCase();
+  return (partes[0].charAt(0) + partes[partes.length - 1].charAt(0)).toUpperCase();
+}
+
+/** "3 entregas" / "1 entrega". */
+export function plural(cantidad: number, singular: string, plural_: string): string {
+  return cantidad === 1 ? cantidad + ' ' + singular : cantidad + ' ' + plural_;
+}
+
+/** Porcentaje entero seguro. */
+export function porcentaje(parte: number, total: number): number {
+  if (!total) return 0;
+  return Math.round((parte / total) * 100);
+}
+
+/** Recorta un texto largo para listados. */
+export function recortar(texto: string | null | undefined, maximo = 60): string {
+  const t = String(texto || '').trim();
+  if (t.length <= maximo) return t;
+  return t.slice(0, maximo - 1) + '…';
+}

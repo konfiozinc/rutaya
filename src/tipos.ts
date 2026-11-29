@@ -1,0 +1,149 @@
+/**
+ * RutaYa · tipos del contrato del backend.
+ * Nada de aquí inventa campos: son exactamente los que devuelve Google Apps Script.
+ */
+
+export type Rol = 'admin' | 'operador' | 'usuario';
+
+export type EstadoTransportista = 'libre' | 'en_ruta' | 'no_disponible';
+
+export type EstadoPedido = 'pendiente' | 'en_ruta' | 'entregado' | 'cancelado';
+
+/** Columnas de sistema que agrega el backend a todo registro. */
+export interface Registro {
+  id: string;
+  creadoEn: string;
+  actualizadoEn: string;
+  creadoPor: string;
+}
+
+export interface Transportista extends Registro {
+  usuarioId: string;
+  nombre: string;
+  ci: string;
+  telefono: string;
+  email: string;
+  estado: EstadoTransportista;
+  /** ISO en UTC, o vacío si no está en la fila. */
+  enColaDesde: string;
+  pedidoActualId: string;
+  activo: boolean | string | number;
+  entregasTotal: number | string;
+  ultimaEntregaEn: string;
+}
+
+export interface Pedido extends Registro {
+  numero: number | string;
+  cliente: string;
+  destino: string;
+  tiempoEstimado: number | string;
+  notas: string;
+  estado: EstadoPedido;
+  transportistaId: string;
+  transportistaNombre: string;
+  /** ISO en UTC. */
+  designadoEn: string;
+  designadoPor: string;
+  /** ISO en UTC. */
+  entregadoEn: string;
+  minutosReales: number | string;
+  /** ISO en UTC que tenía el transportista cuando se le designó. */
+  colaAnterior: string;
+}
+
+export interface Usuario {
+  id: string;
+  email: string;
+  nombre: string;
+  rol: Rol;
+  activo: boolean;
+  creadoEn: string;
+}
+
+export interface Sesion {
+  token: string;
+  usuario: Usuario;
+  expira: string;
+}
+
+export interface RespuestaPin {
+  enviado: boolean;
+  primeraVez: boolean;
+  nuevo: boolean;
+}
+
+export interface RegistroNuevo {
+  nombre: string;
+  ci: string;
+  telefono: string;
+}
+
+export interface ListaRespuesta<T> {
+  items: T[];
+  total: number;
+}
+
+export interface OpcionLista {
+  filter?: Record<string, any>;
+  search?: string;
+  sort?: string;
+  desc?: boolean;
+  limit?: number;
+  offset?: number;
+  fields?: string;
+}
+
+/** Lo que devuelve miPanel() al transportista. */
+export interface MiPanel {
+  transportista: Transportista;
+  /** 1 = el siguiente de la fila; null si no está libre. */
+  posicion: number | null;
+  enCola: number;
+  pedidoActual: Pedido | null;
+  hoy: { entregas: number; minutos: number };
+  historial: Pedido[];
+}
+
+export interface RespuestaEstoyLibre {
+  transportista: Transportista;
+  posicion: number | null;
+  enCola: number;
+}
+
+export interface RespuestaEntregado {
+  transportista: Transportista;
+  pedido: Pedido | null;
+  posicion: number | null;
+}
+
+export interface RespuestaPedidoAsignado {
+  pedido: Pedido;
+  transportista: Transportista | null;
+  correoEnviado: boolean;
+}
+
+export interface RespuestaCancelar {
+  pedido: Pedido;
+  transportista: Transportista | null;
+}
+
+/** Resultado individual de una operación dentro de un lote. */
+export interface ResultadoLote<T = any> {
+  ok: boolean;
+  data?: T;
+  error?: string;
+  code?: string;
+}
+
+/** Códigos de error del contrato. */
+export type CodigoError =
+  | 'AUTH'
+  | 'AUTH_FAILED'
+  | 'FORBIDDEN'
+  | 'NOT_FOUND'
+  | 'CONFLICT'
+  | 'BAD_REQUEST'
+  | 'TOO_LARGE'
+  | 'RATE_LIMIT'
+  | 'BUSY'
+  | 'ERROR';

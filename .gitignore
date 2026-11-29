@@ -1,0 +1,22 @@
+# Dependencias
+node_modules/
+
+# Compilado
+dist/
+dist-ssr/
+
+# gh-pages guarda aquí su caché
+node_modules/.cache
+
+# Editores y sistema
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Registros
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.local
