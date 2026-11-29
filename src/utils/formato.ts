@@ -142,6 +142,22 @@ export function urlMapa(destino: string | null | undefined): string {
   return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(destinoParaMapa(d));
 }
 
+/** 20000 → "$ 20.000" (formato de dinero colombiano). */
+export function dinero(valor: number | string | null | undefined): string {
+  const n = Math.round(Number(valor) || 0);
+  return '$ ' + n.toLocaleString('es-CO');
+}
+
+/** Texto amable de cada estado del viaje para la interfaz. */
+export function etiquetaEstado(estado: string | null | undefined): string {
+  const e = String(estado || '').toLowerCase();
+  if (e === 'entregado') return 'Finalizado';
+  if (e === 'pendiente') return 'En espera';
+  if (e === 'en_ruta') return 'En ruta';
+  if (e === 'cancelado') return 'Cancelado';
+  return e || '—';
+}
+
 /** "esperando hace 12 min" / "recién entró a la fila". */
 export function esperaTexto(minutos: number): string {
   if (minutos <= 0) return 'recién entró a la fila';

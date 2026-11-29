@@ -21,18 +21,20 @@ export type RutaApp =
 interface ItemMenu {
   ruta: RutaApp;
   etiqueta: string;
+  /** Etiqueta corta para la barra inferior del celular, donde hay poco espacio. */
+  corta: string;
   icono: ReactNode;
   soloAdmin?: boolean;
 }
 
 const MENU: ItemMenu[] = [
-  { ruta: 'pedidos', etiqueta: 'Carreras', icono: <Truck className="h-5 w-5" /> },
-  { ruta: 'tablero', etiqueta: 'Tablero', icono: <LayoutDashboard className="h-5 w-5" /> },
-  { ruta: 'caja', etiqueta: 'Cierre de Caja', icono: <Wallet className="h-5 w-5" /> },
-  { ruta: 'historial', etiqueta: 'Historial', icono: <History className="h-5 w-5" /> },
-  { ruta: 'transportistas', etiqueta: 'Transportistas', icono: <Bike className="h-5 w-5" /> },
-  { ruta: 'punto', etiqueta: 'Punto de despacho', icono: <Store className="h-5 w-5" />, soloAdmin: true },
-  { ruta: 'usuarios', etiqueta: 'Usuarios', icono: <Users className="h-5 w-5" />, soloAdmin: true },
+  { ruta: 'pedidos', etiqueta: 'Carreras', corta: 'Carreras', icono: <Truck className="h-5 w-5" /> },
+  { ruta: 'tablero', etiqueta: 'Tablero', corta: 'Tablero', icono: <LayoutDashboard className="h-5 w-5" /> },
+  { ruta: 'caja', etiqueta: 'Cierre de Caja', corta: 'Caja', icono: <Wallet className="h-5 w-5" /> },
+  { ruta: 'historial', etiqueta: 'Historial', corta: 'Historial', icono: <History className="h-5 w-5" /> },
+  { ruta: 'transportistas', etiqueta: 'Transportistas', corta: 'Conductores', icono: <Bike className="h-5 w-5" /> },
+  { ruta: 'punto', etiqueta: 'Punto de despacho', corta: 'Punto', icono: <Store className="h-5 w-5" />, soloAdmin: true },
+  { ruta: 'usuarios', etiqueta: 'Usuarios', corta: 'Usuarios', icono: <Users className="h-5 w-5" />, soloAdmin: true },
 ];
 
 function etiquetaRol(rol: Rol): string {
@@ -135,19 +137,20 @@ export default function Layout({ usuario, ruta, onIr, onSalir, children }: Props
                 type="button"
                 onClick={() => onIr(item.ruta)}
                 aria-current={activo ? 'page' : undefined}
-                className={`flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 rounded-boton text-[11px] font-semibold transition-colors ${
+                aria-label={item.etiqueta}
+                className={`flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 rounded-boton px-0.5 text-[10px] font-semibold leading-tight transition-colors ${
                   activo ? 'text-primario' : 'text-secundario'
                 }`}
               >
                 <span className={activo ? 'text-primario' : 'text-secundario'}>{item.icono}</span>
-                {item.etiqueta}
+                <span className="w-full truncate text-center">{item.corta}</span>
               </button>
             );
           })}
           <button
             type="button"
             onClick={onSalir}
-            className="flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 rounded-boton text-[11px] font-semibold text-secundario"
+            className="flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 rounded-boton px-0.5 text-[10px] font-semibold leading-tight text-secundario"
           >
             <LogOut className="h-5 w-5" />
             Salir

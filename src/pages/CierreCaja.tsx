@@ -22,13 +22,10 @@ import { list, mensajeDeError } from '../api';
 import type { Pedido, Transportista } from '../tipos';
 import { avisar } from '../components/Aviso';
 import { formatearFechaHora, hoyClave, claveDia, ayerClave } from '../utils/fechas';
-import { minutosTexto, numeroPedido, porcentaje } from '../utils/formato';
+import { minutosTexto, numeroPedido, porcentaje, dinero } from '../utils/formato';
 
-/** Formato de dinero colombiano: 20000 -> $ 20.000 */
-export function dinero(valor: number | string | null | undefined): string {
-  const n = Math.round(Number(valor) || 0);
-  return '$ ' + n.toLocaleString('es-CO');
-}
+/** Formato de dinero colombiano: 20000 -> $ 20.000 (vive en utils/formato). */
+export { dinero };
 
 function estaActivo(valor: boolean | string | number): boolean {
   if (valor === true || valor === 1) return true;
@@ -71,16 +68,27 @@ export default function CierreCaja() {
 
   /* ---------------- Datos del día elegido ---------------- */
 
-  const delDia = useMemo(
+  /**
+   * El dinero se cuenta por el día en que el viaje se FINALIZÓ, no por el día en
+   * que se creó la carrera: un viaje pedido a las 23:50 y terminado a las 00:20
+   * pertenece a la caja del día siguiente.
+   */
+  const finalizadas = useMemo(
+    () => pedidos.filter((p) => p.estado === 'entregado' && claveDia(p.entregadoEn) === fecha),
+    [pedidos, fecha],
+  );
+
+  /** Lo que se abrió ese día: en espera, en ruta y canceladas. */
+  const creadasDelDia = useMemo(
     () => pedidos.filter((p) => claveDia(p.creadoEn) === fecha),
     [pedidos, fecha],
   );
 
   const resumen = useMemo(() => {
-    const entregados = delDia.filter((p) => p.estado === 'entregado');
-    const cancelados = delDia.filter((p) => p.estado === 'cancelado');
-    const enRuta = delDia.filter((p) => p.estado === 'en_ruta');
-    const pendientes = delDia.filter((p) => p.estado === 'pendiente');
+    const entregados = finalizadas;
+    const cancelados = creadasDelDia.filter((p) => p.estado === 'cancelado');
+    const enRuta = creadasDelDia.filter((p) => p.estado === 'en_ruta');
+    const pendientes = creadasDelDia.filter((p) => p.estado === 'pendiente');
 
     let efectivo = 0;
     let transferencia = 0;
@@ -112,7 +120,7 @@ export default function CierreCaja() {
       aTiempo: porcentaje(aTiempo, entregados.length),
       valorCancelado: cancelados.reduce((suma, p) => suma + (Number(p.valor) || 0), 0),
     };
-  }, [delDia]);
+  }, [finalizadas, creadasDelDia]);
 
   const porTransportista = useMemo(() => {
     const mapa = new Map<string, { nombre: string; entregas: number; recaudado: number; efectivo: number; transferencia: number }>();
@@ -143,10 +151,10 @@ export default function CierreCaja() {
     const filas: string[][] = [
       ['Cierre de caja', fecha],
       [],
-      ['Entregados', String(resumen.entregados.length)],
-      ['Cancelados', String(resumen.cancelados.length)],
-      ['En ruta', String(resumen.enRuta.length)],
-      ['Pendientes', String(resumen.pendientes.length)],
+      ['Viajes finalizados', String(resumen.entregados.length)],
+      ['Canceladas (creadas ese día)', String(resumen.cancelados.length)],
+      ['En ruta (creadas ese día)', String(resumen.enRuta.length)],
+      ['En espera (creadas ese día)', String(resumen.pendientes.length)],
       [],
       ['Recaudado efectivo', String(resumen.efectivo)],
       ['Recaudado transferencia', String(resumen.transferencia)],
@@ -263,6 +271,9 @@ export default function CierreCaja() {
                 {dinero(resumen.total)}
               </span>
             </div>
+            <p className="mt-1 text-xs text-secundario">
+              Suma de las tarifas de las carreras finalizadas el {fecha}.
+            </p>
 
             <div className="mt-3 grid gap-2 sm:grid-cols-3">
               <div className="rounded-boton border border-borde px-3 py-2">
@@ -297,7 +308,7 @@ export default function CierreCaja() {
             )}
             {sinValor > 0 && (
               <p className="mt-2 text-xs text-secundario">
-                {sinValor} entrega(s) sin valor a cobrar. No suman al total.
+                {sinValor} viaje(s) sin valor a cobrar. No suman al total.
               </p>
             )}
           </section>
@@ -307,14 +318,14 @@ export default function CierreCaja() {
             {[
               {
                 clave: 'entregados',
-                etiqueta: 'Entregados',
+                etiqueta: 'Finalizados',
                 valor: resumen.entregados.length,
                 icono: <CheckCircle2 className="h-5 w-5" />,
                 color: 'text-libre',
               },
               {
                 clave: 'cancelados',
-                etiqueta: 'Cancelados',
+                etiqueta: 'Canceladas',
                 valor: resumen.cancelados.length,
                 detalle: resumen.valorCancelado ? dinero(resumen.valorCancelado) + ' no cobrados' : '',
                 icono: <XCircle className="h-5 w-5" />,
@@ -329,7 +340,7 @@ export default function CierreCaja() {
               },
               {
                 clave: 'pendientes',
-                etiqueta: 'Pendientes',
+                etiqueta: 'En espera',
                 valor: resumen.pendientes.length,
                 detalle: 'a tiempo ' + resumen.aTiempo + '%',
                 icono: <CalendarDays className="h-5 w-5" />,
@@ -391,7 +402,7 @@ export default function CierreCaja() {
           {/* Detalle de entregas */}
           <section className="rounded-tarjeta border border-borde bg-superficie shadow-suave">
             <div className="flex items-center justify-between border-b border-borde px-4 py-3">
-              <h2 className="font-titulo text-lg font-extrabold">Entregas del día</h2>
+              <h2 className="font-titulo text-lg font-extrabold">Viajes finalizados</h2>
               <span className="rounded-full bg-base px-2 py-0.5 text-xs font-bold text-secundario">
                 {resumen.entregados.length}
               </span>
@@ -400,7 +411,7 @@ export default function CierreCaja() {
             {resumen.entregados.length === 0 ? (
               <div className="px-4 py-8 text-center">
                 <Truck className="mx-auto mb-2 h-8 w-8 text-secundario" />
-                <p className="font-semibold text-tinta">No hay entregas en esta fecha</p>
+                <p className="font-semibold text-tinta">No hay viajes finalizados en esta fecha</p>
                 <p className="mt-1 text-sm text-secundario">Elige otro día o revisa el historial.</p>
               </div>
             ) : (
@@ -429,7 +440,8 @@ export default function CierreCaja() {
           </section>
 
           <p className="pb-2 text-center text-[11px] text-secundario">
-            {delDia.length} carreras registradas el {fecha} · {transportistasActivos.length} transportistas activos
+            {resumen.entregados.length} viajes finalizados el {fecha} · {creadasDelDia.length} carreras
+            creadas ese día · {transportistasActivos.length} transportistas activos
           </p>
         </>
       )}

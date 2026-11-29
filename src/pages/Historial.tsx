@@ -15,7 +15,7 @@ import type {
   Transportista,
 } from '../tipos';
 import { avisar } from '../components/Aviso';
-import { minutosTexto, numeroPedido } from '../utils/formato';
+import { minutosTexto, numeroPedido, dinero, etiquetaEstado } from '../utils/formato';
 import {
   ayerClave,
   claveDia,
@@ -168,10 +168,14 @@ export default function Historial() {
   function descargarCsv() {
     const cabecera = [
       'Número',
-      'Fecha',
+      'Fecha de la carrera',
+      'Hora de finalización',
       'Pasajero',
+      'Teléfono',
       'Destino',
       'Transportista',
+      'Valor',
+      'Medio de pago',
       'Estimado (min)',
       'Real (min)',
       'Estado',
@@ -184,9 +188,13 @@ export default function Historial() {
       return [
         numeroPedido(p.numero),
         formatearFechaHora(p.creadoEn),
+        p.estado === 'entregado' ? formatearFechaHora(p.entregadoEn) : '',
         p.cliente,
+        p.clienteTelefono || '',
         p.destino,
         p.transportistaNombre || '',
+        String(Number(p.valor) || 0),
+        p.metodoPago || '',
         String(estimado),
         p.estado === 'entregado' ? String(real) : '',
         p.estado,
@@ -351,6 +359,7 @@ export default function Historial() {
                     <th className="px-3 py-2 font-bold">Pasajero</th>
                     <th className="px-3 py-2 font-bold">Destino</th>
                     <th className="px-3 py-2 font-bold">Transportista</th>
+                    <th className="px-3 py-2 text-right font-bold">Valor</th>
                     <th className="px-3 py-2 text-right font-bold">Estimado</th>
                     <th className="px-3 py-2 text-right font-bold">Real</th>
                     <th className="px-3 py-2 font-bold">Estado</th>
@@ -373,6 +382,9 @@ export default function Historial() {
                         <td className="max-w-[160px] truncate px-3 py-2 font-medium">{p.cliente}</td>
                         <td className="max-w-[200px] truncate px-3 py-2 text-secundario">{p.destino}</td>
                         <td className="max-w-[140px] truncate px-3 py-2">{p.transportistaNombre || '—'}</td>
+                        <td className="tnum px-3 py-2 text-right font-semibold">
+                          {Number(p.valor) > 0 ? dinero(p.valor) : '—'}
+                        </td>
                         <td className="tnum px-3 py-2 text-right">{minutosTexto(estimado)}</td>
                         <td className="tnum px-3 py-2 text-right">
                           {p.estado === 'entregado' ? minutosTexto(real) : '—'}
@@ -381,7 +393,7 @@ export default function Historial() {
                           <span
                             className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase ${colorEstado(p.estado)}`}
                           >
-                            {p.estado}
+                            {etiquetaEstado(p.estado)}
                           </span>
                         </td>
                         <td className="px-3 py-2">
@@ -424,11 +436,14 @@ export default function Historial() {
                         <span
                           className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase ${colorEstado(p.estado)}`}
                         >
-                          {p.estado}
+                          {etiquetaEstado(p.estado)}
                         </span>
                       </div>
                       <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-secundario">
                         <span>{formatearFechaHora(p.creadoEn)}</span>
+                        {Number(p.valor) > 0 && (
+                          <span className="tnum font-bold text-tinta">{dinero(p.valor)}</span>
+                        )}
                         <span className="tnum">
                           {minutosTexto(estimado)} → {p.estado === 'entregado' ? minutosTexto(real) : '—'}
                         </span>
