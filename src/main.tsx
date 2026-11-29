@@ -10,7 +10,7 @@ if (!contenedor) {
   throw new Error('Falta el elemento #root en index.html');
 }
 
-// Hash router obligatorio: GitHub Pages sirve est·tico en /rutaya/ y las rutas
+// Hash router obligatorio: GitHub Pages sirve est√°tico en /rutaya/ y las rutas
 // quedan como https://usuario.github.io/rutaya/#/pedidos (nunca BrowserRouter).
 const router = createHashRouter(rutas);
 

@@ -151,8 +151,15 @@ export default function PanelPedidos() {
 
   /* ---------------- Formulario ---------------- */
 
+  /** El teléfono del cliente es obligatorio: se exigen al menos 7 dígitos. */
+  const digitosTelefono = telefonoCliente.replace(/\D/g, '').length;
+  const telefonoValido = digitosTelefono >= 7;
+
   const formularioValido =
-    cliente.trim().length > 0 && destino.trim().length > 0 && Number(tiempo) > 0;
+    cliente.trim().length > 0 &&
+    telefonoValido &&
+    destino.trim().length > 0 &&
+    Number(tiempo) > 0;
 
   const destinoEsEnlace = /^https?:\/\//i.test(destino.trim());
 
@@ -169,7 +176,11 @@ export default function PanelPedidos() {
 
   async function guardarPedido(transportista?: Transportista) {
     if (!formularioValido) {
-      setErrorForm('Escribe el cliente, el destino y un tiempo estimado mayor que cero.');
+      if (!telefonoValido) {
+        setErrorForm('El teléfono del cliente es obligatorio: escribe al menos 7 dígitos.');
+      } else {
+        setErrorForm('Faltan datos obligatorios: cliente, dirección y un tiempo mayor que cero.');
+      }
       return;
     }
     setErrorForm('');
@@ -343,8 +354,7 @@ export default function PanelPedidos() {
 
             <div>
               <label htmlFor="telefonoCliente" className="text-sm font-semibold text-tinta">
-                Teléfono del cliente{' '}
-                <span className="font-normal text-secundario">(opcional)</span>
+                Teléfono del cliente <span className="text-ruta" aria-hidden="true">*</span>
               </label>
               <input
                 id="telefonoCliente"
@@ -352,23 +362,27 @@ export default function PanelPedidos() {
                 onChange={(e) => setTelefonoCliente(e.target.value)}
                 inputMode="tel"
                 autoComplete="off"
+                required
+                aria-required="true"
                 placeholder="300 123 4567"
                 className="mt-1 min-h-[48px] w-full rounded-boton border border-borde bg-white px-3 text-base outline-none focus:border-primario"
               />
               <p className="mt-1 text-xs text-secundario">
-                Con el teléfono aparece el botón de WhatsApp para avisarle al cliente.
+                Hace falta para avisarle al cliente por WhatsApp.
               </p>
             </div>
 
             <div>
               <label htmlFor="destino" className="text-sm font-semibold text-tinta">
-                Dirección o link del mapa
+                Dirección o link del mapa <span className="text-ruta" aria-hidden="true">*</span>
               </label>
               <textarea
                 id="destino"
                 value={destino}
                 onChange={(e) => setDestino(e.target.value)}
                 rows={2}
+                required
+                aria-required="true"
                 placeholder="Calle 45 #12-30, Bogotá"
                 aria-describedby="destino-ayuda"
                 className="mt-1 w-full resize-none rounded-boton border border-borde bg-white px-3 py-2 text-base outline-none focus:border-primario"

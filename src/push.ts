@@ -35,7 +35,7 @@ export interface ResultadoPush {
   estado: EstadoPush;
   token?: string;
   mensaje?: string;
-  /** true solo si el backend confirmó que guardó el token. */
+  /** true solo si el backend confirmÃ³ que guardÃ³ el token. */
   guardado?: boolean;
 }
 
