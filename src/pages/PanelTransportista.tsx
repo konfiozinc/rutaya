@@ -30,6 +30,8 @@ import { avisar } from '../components/Aviso';
 import NuevaCarrera from '../components/NuevaCarrera';
 import EstadoVivo from '../components/EstadoVivo';
 import PieDePagina from '../components/PieDePagina';
+import { activarPush, soportePush, tokenGuardado, type EstadoPush } from '../push';
+import { firebaseConfigurado } from '../firebase-config';
 import { minutosEntre, minutosDesde, formatearHora, formatearFechaHora, esHoy } from '../utils/fechas';
 import {
   minutosTexto,
@@ -60,6 +62,9 @@ export default function PanelTransportista() {
   const [error, setError] = useState('');
   const [pantallaEncendida, setPantallaEncendida] = useState(true);
   const [reloj, setReloj] = useState(0);
+  const [pushEstado, setPushEstado] = useState<EstadoPush | ''>('');
+  const [pushMensaje, setPushMensaje] = useState('');
+  const [pushOcupado, setPushOcupado] = useState(false);
 
   const reducir = useReducedMotion();
   const sacudir = useRef<() => void>(() => {});
@@ -207,10 +212,28 @@ export default function PanelTransportista() {
 
   /* ---------------- Acciones ---------------- */
 
+  /** Pide permiso y registra el dispositivo para los avisos push (Nivel B). */
+  async function activarAvisos(silencioso = false) {
+    if (pushOcupado) return;
+    if (!silencioso) setPushOcupado(true);
+    try {
+      const resultado = await activarPush();
+      setPushEstado(resultado.estado);
+      setPushMensaje(resultado.mensaje || '');
+      if (!silencioso && resultado.estado === 'registrado') {
+        avisar('Avisos activados: te sonará aunque tengas el celular bloqueado', 'ok');
+      }
+    } finally {
+      if (!silencioso) setPushOcupado(false);
+    }
+  }
+
   async function alTocarLibre() {
     activarAudio();
     setAudioOk(audioListo());
     void prepararNotificaciones();
+    // Primer toque del transportista: se aprovecha para pedir el push (Nivel B).
+    if (firebaseConfigurado() && !tokenGuardado()) void activarAvisos(true);
     setEnviando('libre');
     setError('');
     try {
@@ -617,6 +640,28 @@ export default function PanelTransportista() {
                   className="h-6 w-6 accent-[#16A34A]"
                 />
               </label>
+            )}
+
+            {/* Avisos con el celular bloqueado (Nivel B: push) */}
+            {(firebaseConfigurado() || pushEstado !== '') && soportePush() && (
+              <div className="mt-3 rounded-tarjeta border border-borde bg-white px-4 py-3">
+                <p className="text-sm font-semibold text-tinta">Avisos con el celular bloqueado</p>
+                <p className="mt-0.5 text-xs text-secundario">
+                  {pushEstado === 'registrado'
+                    ? 'Activados en este dispositivo.'
+                    : pushMensaje || 'Actívalos para que la carrera te llegue aunque el teléfono esté bloqueado.'}
+                </p>
+                {pushEstado !== 'registrado' && (
+                  <button
+                    type="button"
+                    onClick={() => void activarAvisos()}
+                    disabled={pushOcupado}
+                    className="mt-2 flex min-h-[44px] w-full items-center justify-center rounded-boton bg-primario text-sm font-bold text-white disabled:opacity-60"
+                  >
+                    {pushOcupado ? 'Activando…' : 'Activar avisos en segundo plano'}
+                  </button>
+                )}
+              </div>
             )}
 
             <PieDePagina compacto />
