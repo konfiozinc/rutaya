@@ -158,6 +158,33 @@ export function etiquetaEstado(estado: string | null | undefined): string {
   return e || '—';
 }
 
+/** Vehículo del transportista en una línea: "Moto Bajaj Boxer · ABC12D". */
+export function vehiculoTexto(t: {
+  tipoVehiculo?: string | null;
+  marca?: string | null;
+  modelo?: string | null;
+  placa?: string | null;
+} | null | undefined): string {
+  if (!t) return '';
+  const tipo = String(t.tipoVehiculo || '').toLowerCase().trim();
+  const etiquetas: Record<string, string> = {
+    moto: 'Moto',
+    motocarro: 'Motocarro',
+    carro: 'Carro',
+    otro: 'Otro',
+  };
+  const partes: string[] = [];
+  if (etiquetas[tipo]) partes.push(etiquetas[tipo]);
+  const marca = String(t.marca || '').trim();
+  if (marca) partes.push(marca);
+  const modelo = String(t.modelo || '').trim();
+  if (modelo) partes.push(modelo);
+  const base = partes.join(' ');
+  const placa = String(t.placa || '').trim().toUpperCase();
+  if (!placa) return base;
+  return base ? base + ' · ' + placa : placa;
+}
+
 /** "esperando hace 12 min" / "recién entró a la fila". */
 export function esperaTexto(minutos: number): string {
   if (minutos <= 0) return 'recién entró a la fila';

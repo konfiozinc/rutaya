@@ -63,7 +63,17 @@ export default function Transportistas() {
   const [historialDetalle, setHistorialDetalle] = useState<Pedido[]>([]);
 
   const [alta, setAlta] = useState(false);
-  const [nuevo, setNuevo] = useState({ nombre: '', ci: '', telefono: '', email: '' });
+  const [nuevo, setNuevo] = useState({
+    nombre: '',
+    ci: '',
+    telefono: '',
+    email: '',
+    tipoVehiculo: '',
+    placa: '',
+    marca: '',
+    color: '',
+    modelo: '',
+  });
   const [errorAlta, setErrorAlta] = useState('');
 
   const [editando, setEditando] = useState(false);
@@ -171,10 +181,20 @@ export default function Transportistas() {
     if (
       nuevo.nombre.trim().length < 3 ||
       nuevo.ci.trim().length < 4 ||
-      nuevo.telefono.trim().length < 6 ||
+      nuevo.telefono.replace(/\D/g, '').length < 7 ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(nuevo.email.trim())
     ) {
-      setErrorAlta('Revisa los datos: nombre, CI, teléfono y un correo válido.');
+      setErrorAlta('Revisa los datos: nombre, cédula, teléfono (7 dígitos) y un correo válido.');
+      return;
+    }
+    if (
+      !nuevo.tipoVehiculo ||
+      nuevo.placa.trim().length < 4 ||
+      !nuevo.marca.trim() ||
+      !nuevo.color.trim() ||
+      !nuevo.modelo.trim()
+    ) {
+      setErrorAlta('Faltan los datos del vehículo: tipo, placa, marca, color y modelo.');
       return;
     }
     setOcupado(true);
@@ -185,10 +205,25 @@ export default function Transportistas() {
         ci: nuevo.ci.trim(),
         telefono: nuevo.telefono.trim(),
         email: nuevo.email.trim().toLowerCase(),
+        tipoVehiculo: nuevo.tipoVehiculo,
+        placa: nuevo.placa.trim().toUpperCase(),
+        marca: nuevo.marca.trim(),
+        color: nuevo.color.trim(),
+        modelo: nuevo.modelo.trim(),
       });
       avisar(`${respuesta.transportista.nombre} ya puede entrar con su correo`, 'ok');
       setAlta(false);
-      setNuevo({ nombre: '', ci: '', telefono: '', email: '' });
+      setNuevo({
+        nombre: '',
+        ci: '',
+        telefono: '',
+        email: '',
+        tipoVehiculo: '',
+        placa: '',
+        marca: '',
+        color: '',
+        modelo: '',
+      });
       await consultar();
     } catch (problema) {
       setErrorAlta(mensajeDeError(problema));
@@ -421,6 +456,67 @@ export default function Transportistas() {
                   autoComplete="off"
                   className="min-h-[48px] w-full rounded-boton border border-borde bg-white px-3 text-base font-medium text-[#0F172A] caret-[#0F172A] placeholder:text-slate-400 outline-none focus:border-primario focus:ring-2 focus:ring-primario/20"
                 />
+
+                {/* Vehículo */}
+                <p className="pt-1 text-xs font-bold uppercase tracking-wide text-secundario">
+                  Vehículo
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { valor: 'moto', etiqueta: 'Moto' },
+                    { valor: 'motocarro', etiqueta: 'Motocarro' },
+                    { valor: 'carro', etiqueta: 'Carro' },
+                    { valor: 'otro', etiqueta: 'Otro' },
+                  ].map((v) => (
+                    <button
+                      key={v.valor}
+                      type="button"
+                      onClick={() => setNuevo((n) => ({ ...n, tipoVehiculo: v.valor }))}
+                      aria-pressed={nuevo.tipoVehiculo === v.valor}
+                      className={`min-h-[44px] rounded-boton border text-sm font-bold transition-colors ${
+                        nuevo.tipoVehiculo === v.valor
+                          ? 'border-primario bg-primario text-white'
+                          : 'border-borde bg-white text-tinta hover:border-primario/50'
+                      }`}
+                    >
+                      {v.etiqueta}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    value={nuevo.placa}
+                    onChange={(e) => setNuevo((n) => ({ ...n, placa: e.target.value.toUpperCase() }))}
+                    placeholder="Placa"
+                    autoComplete="off"
+                    aria-label="Placa del vehículo"
+                    className="tnum min-h-[48px] w-full rounded-boton border border-borde bg-white px-3 text-base font-medium uppercase text-[#0F172A] caret-[#0F172A] placeholder:text-slate-400 outline-none focus:border-primario focus:ring-2 focus:ring-primario/20"
+                  />
+                  <input
+                    value={nuevo.marca}
+                    onChange={(e) => setNuevo((n) => ({ ...n, marca: e.target.value }))}
+                    placeholder="Marca"
+                    autoComplete="off"
+                    aria-label="Marca del vehículo"
+                    className="min-h-[48px] w-full rounded-boton border border-borde bg-white px-3 text-base font-medium text-[#0F172A] caret-[#0F172A] placeholder:text-slate-400 outline-none focus:border-primario focus:ring-2 focus:ring-primario/20"
+                  />
+                  <input
+                    value={nuevo.color}
+                    onChange={(e) => setNuevo((n) => ({ ...n, color: e.target.value }))}
+                    placeholder="Color"
+                    autoComplete="off"
+                    aria-label="Color del vehículo"
+                    className="min-h-[48px] w-full rounded-boton border border-borde bg-white px-3 text-base font-medium text-[#0F172A] caret-[#0F172A] placeholder:text-slate-400 outline-none focus:border-primario focus:ring-2 focus:ring-primario/20"
+                  />
+                  <input
+                    value={nuevo.modelo}
+                    onChange={(e) => setNuevo((n) => ({ ...n, modelo: e.target.value }))}
+                    placeholder="Modelo"
+                    autoComplete="off"
+                    aria-label="Modelo del vehículo"
+                    className="min-h-[48px] w-full rounded-boton border border-borde bg-white px-3 text-base font-medium text-[#0F172A] caret-[#0F172A] placeholder:text-slate-400 outline-none focus:border-primario focus:ring-2 focus:ring-primario/20"
+                  />
+                </div>
 
                 {errorAlta && (
                   <p className="rounded-boton bg-ndfondo px-3 py-2 text-sm font-medium text-nd">{errorAlta}</p>

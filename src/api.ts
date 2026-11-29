@@ -225,6 +225,11 @@ export const crearTransportista = (p: {
   ci: string;
   telefono: string;
   email: string;
+  tipoVehiculo: string;
+  placa: string;
+  marca: string;
+  color: string;
+  modelo: string;
 }) => api<{ usuario: Usuario; transportista: Transportista }>('crearTransportista', p);
 
 /** Diagnóstico del push (solo admin): manda un aviso de prueba a los tokens guardados. */

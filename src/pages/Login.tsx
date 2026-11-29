@@ -6,15 +6,41 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Mail, ShieldCheck, Truck, UserPlus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bike, Mail, ShieldCheck, Truck, UserPlus } from 'lucide-react';
 import { ApiError, loginPin, mensajeDeError, requestPin } from '../api';
 import { useSesion } from '../App';
 import { activarAudio } from '../alarma';
 import PieDePagina from '../components/PieDePagina';
+import type { RegistroNuevo } from '../tipos';
 
 type Paso = 'correo' | 'pin' | 'registro';
 
 const SEGUNDOS_REENVIO = 60;
+
+/** Vehículos que puede registrar un transportista. */
+const VEHICULOS: Array<{ valor: string; etiqueta: string }> = [
+  { valor: 'moto', etiqueta: 'Moto' },
+  { valor: 'motocarro', etiqueta: 'Motocarro' },
+  { valor: 'carro', etiqueta: 'Carro' },
+  { valor: 'otro', etiqueta: 'Otro' },
+];
+
+const REGISTRO_VACIO = {
+  nombre: '',
+  ci: '',
+  telefono: '',
+  email: '',
+  tipoVehiculo: '',
+  placa: '',
+  marca: '',
+  color: '',
+  modelo: '',
+};
+
+/** El teléfono debe tener al menos 7 dígitos. */
+function digitos(valor: string): number {
+  return String(valor || '').replace(/\D/g, '').length;
+}
 
 export default function Login() {
   const { entrar: iniciarSesion } = useSesion();
@@ -29,7 +55,7 @@ export default function Login() {
   const [primeraVez, setPrimeraVez] = useState(false);
   const [faltan, setFaltan] = useState(SEGUNDOS_REENVIO);
 
-  const [registro, setRegistro] = useState({ nombre: '', ci: '', telefono: '', email: '' });
+  const [registro, setRegistro] = useState({ ...REGISTRO_VACIO });
   const [errorRegistro, setErrorRegistro] = useState('');
 
   const casillas = useRef<Array<HTMLInputElement | null>>([]);
@@ -49,16 +75,13 @@ export default function Login() {
   }, [paso]);
 
   const pedirPin = useCallback(
-    async (correo: string, datos?: { nombre: string; ci: string; telefono: string }) => {
+    async (correo: string, datos?: RegistroNuevo) => {
       setCargando(true);
       setError('');
       setAviso('');
       setNoRegistrado(false);
       try {
-        const respuesta = await requestPin(
-          correo.trim().toLowerCase(),
-          datos ? { nombre: datos.nombre, ci: datos.ci, telefono: datos.telefono } : undefined,
-        );
+        const respuesta = await requestPin(correo.trim().toLowerCase(), datos);
         setPrimeraVez(!!respuesta.primeraVez);
         setPaso('pin');
         setPin(['', '', '', '', '', '']);
@@ -158,11 +181,39 @@ export default function Login() {
     if (evento.key === 'ArrowRight' && indice < 5) casillas.current[indice + 1]?.focus();
   }
 
-  const cuerpoRegistroValido =
-    registro.nombre.trim().length >= 3 &&
-    registro.ci.trim().length >= 4 &&
-    registro.telefono.trim().length >= 6 &&
-    /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(registro.email.trim());
+  /**
+   * Todos los datos son obligatorios. El registro solo se habilita cuando están
+   * completos: sin vehículo no se puede despachar.
+   */
+  const faltantes = useMemo(() => {
+    const lista: string[] = [];
+    if (registro.nombre.trim().length < 3) lista.push('nombre completo');
+    if (registro.ci.trim().length < 4) lista.push('cédula');
+    if (digitos(registro.telefono) < 7) lista.push('teléfono con al menos 7 dígitos');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(registro.email.trim())) lista.push('correo válido');
+    if (!registro.tipoVehiculo) lista.push('tipo de vehículo');
+    if (registro.placa.trim().length < 4) lista.push('placa');
+    if (!registro.marca.trim()) lista.push('marca');
+    if (!registro.color.trim()) lista.push('color');
+    if (!registro.modelo.trim()) lista.push('modelo');
+    return lista;
+  }, [registro]);
+
+  const cuerpoRegistroValido = faltantes.length === 0;
+
+  /** Arma el registro listo para el backend. */
+  function registroParaEnviar(): RegistroNuevo {
+    return {
+      nombre: registro.nombre.trim(),
+      ci: registro.ci.trim(),
+      telefono: registro.telefono.trim(),
+      tipoVehiculo: registro.tipoVehiculo,
+      placa: registro.placa.trim().toUpperCase(),
+      marca: registro.marca.trim(),
+      color: registro.color.trim(),
+      modelo: registro.modelo.trim(),
+    };
+  }
 
   return (
     <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-lienzo px-4 py-8">
@@ -378,7 +429,8 @@ export default function Login() {
               >
                 <h2 className="font-titulo text-xl font-extrabold">Soy transportista nuevo</h2>
                 <p className="mt-1 text-sm text-secundario">
-                  Llena tus datos una sola vez. Después entras con tu correo y un PIN.
+                  Llena tus datos y los de tu vehículo una sola vez. Después entras con tu correo
+                  y un PIN.
                 </p>
 
                 <form
@@ -386,25 +438,24 @@ export default function Login() {
                   onSubmit={(e) => {
                     e.preventDefault();
                     if (!cuerpoRegistroValido) {
-                      setErrorRegistro('Revisa los datos: faltan campos o el correo no es válido.');
+                      setErrorRegistro('Faltan datos: ' + faltantes.join(', ') + '.');
                       return;
                     }
-                    void pedirPin(registro.email, {
-                      nombre: registro.nombre.trim(),
-                      ci: registro.ci.trim(),
-                      telefono: registro.telefono.trim(),
-                    });
+                    setErrorRegistro('');
+                    void pedirPin(registro.email, registroParaEnviar());
                   }}
                 >
                   <div>
                     <label htmlFor="r-nombre" className="text-sm font-semibold text-tinta">
-                      Nombre completo
+                      Nombre completo <span className="text-ruta" aria-hidden="true">*</span>
                     </label>
                     <input
                       id="r-nombre"
                       value={registro.nombre}
                       onChange={(e) => setRegistro((r) => ({ ...r, nombre: e.target.value }))}
                       autoComplete="name"
+                      required
+                      aria-required="true"
                       placeholder="Juan Pérez"
                       className="mt-1 min-h-[48px] w-full rounded-boton border border-borde bg-white px-3 text-base outline-none focus:border-primario"
                     />
@@ -413,37 +464,45 @@ export default function Login() {
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label htmlFor="r-ci" className="text-sm font-semibold text-tinta">
-                        CI
+                        Cédula <span className="text-ruta" aria-hidden="true">*</span>
                       </label>
                       <input
                         id="r-ci"
                         value={registro.ci}
                         onChange={(e) => setRegistro((r) => ({ ...r, ci: e.target.value }))}
                         inputMode="numeric"
+                        required
+                        aria-required="true"
                         placeholder="7654321"
                         className="mt-1 min-h-[48px] w-full rounded-boton border border-borde bg-white px-3 text-base outline-none focus:border-primario"
                       />
                     </div>
                     <div>
                       <label htmlFor="r-tel" className="text-sm font-semibold text-tinta">
-                        Teléfono
+                        WhatsApp <span className="text-ruta" aria-hidden="true">*</span>
                       </label>
                       <input
                         id="r-tel"
+                        type="tel"
                         value={registro.telefono}
                         onChange={(e) => setRegistro((r) => ({ ...r, telefono: e.target.value }))}
                         inputMode="tel"
                         autoComplete="tel"
-                        placeholder="70012345"
+                        required
+                        aria-required="true"
+                        placeholder="320 641 1340"
+                        aria-describedby="r-tel-ayuda"
                         className="mt-1 min-h-[48px] w-full rounded-boton border border-borde bg-white px-3 text-base outline-none focus:border-primario"
                       />
-                      <p className="mt-1 text-xs text-secundario">Ej. 70012345</p>
                     </div>
                   </div>
+                  <p id="r-tel-ayuda" className="-mt-1 text-xs text-secundario">
+                    Es el número por el que te vamos a ubicar. Mínimo 7 dígitos.
+                  </p>
 
                   <div>
                     <label htmlFor="r-email" className="text-sm font-semibold text-tinta">
-                      Correo electrónico
+                      Correo electrónico <span className="text-ruta" aria-hidden="true">*</span>
                     </label>
                     <input
                       id="r-email"
@@ -454,14 +513,115 @@ export default function Login() {
                       spellCheck={false}
                       value={registro.email}
                       onChange={(e) => setRegistro((r) => ({ ...r, email: e.target.value }))}
+                      required
+                      aria-required="true"
                       placeholder="tucorreo@ejemplo.com"
                       className="mt-1 min-h-[48px] w-full rounded-boton border border-borde bg-white px-3 text-base outline-none focus:border-primario"
                     />
                   </div>
 
+                  {/* Vehículo */}
+                  <div className="rounded-boton border border-borde bg-lienzo p-3">
+                    <p className="flex items-center gap-2 text-sm font-bold text-tinta">
+                      <Bike className="h-4 w-4 text-primario" />
+                      Tu vehículo
+                    </p>
+
+                    <label htmlFor="r-tipo" className="mt-2 block text-sm font-semibold text-tinta">
+                      Tipo de vehículo <span className="text-ruta" aria-hidden="true">*</span>
+                    </label>
+                    <div className="mt-1 grid grid-cols-2 gap-2">
+                      {VEHICULOS.map((v) => (
+                        <button
+                          key={v.valor}
+                          type="button"
+                          onClick={() => setRegistro((r) => ({ ...r, tipoVehiculo: v.valor }))}
+                          aria-pressed={registro.tipoVehiculo === v.valor}
+                          className={`min-h-[48px] rounded-boton border text-sm font-bold transition-colors ${
+                            registro.tipoVehiculo === v.valor
+                              ? 'border-primario bg-primario text-white'
+                              : 'border-borde bg-white text-tinta hover:border-primario/50'
+                          }`}
+                        >
+                          {v.etiqueta}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="r-placa" className="text-sm font-semibold text-tinta">
+                          Placa <span className="text-ruta" aria-hidden="true">*</span>
+                        </label>
+                        <input
+                          id="r-placa"
+                          value={registro.placa}
+                          onChange={(e) => setRegistro((r) => ({ ...r, placa: e.target.value.toUpperCase() }))}
+                          autoComplete="off"
+                          autoCapitalize="characters"
+                          required
+                          aria-required="true"
+                          placeholder="ABC12D"
+                          className="tnum mt-1 min-h-[48px] w-full rounded-boton border border-borde bg-white px-3 text-base uppercase outline-none focus:border-primario"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="r-marca" className="text-sm font-semibold text-tinta">
+                          Marca <span className="text-ruta" aria-hidden="true">*</span>
+                        </label>
+                        <input
+                          id="r-marca"
+                          value={registro.marca}
+                          onChange={(e) => setRegistro((r) => ({ ...r, marca: e.target.value }))}
+                          autoComplete="off"
+                          required
+                          aria-required="true"
+                          placeholder="Bajaj, Honda…"
+                          className="mt-1 min-h-[48px] w-full rounded-boton border border-borde bg-white px-3 text-base outline-none focus:border-primario"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="r-color" className="text-sm font-semibold text-tinta">
+                          Color <span className="text-ruta" aria-hidden="true">*</span>
+                        </label>
+                        <input
+                          id="r-color"
+                          value={registro.color}
+                          onChange={(e) => setRegistro((r) => ({ ...r, color: e.target.value }))}
+                          autoComplete="off"
+                          required
+                          aria-required="true"
+                          placeholder="Negro"
+                          className="mt-1 min-h-[48px] w-full rounded-boton border border-borde bg-white px-3 text-base outline-none focus:border-primario"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="r-modelo" className="text-sm font-semibold text-tinta">
+                          Modelo <span className="text-ruta" aria-hidden="true">*</span>
+                        </label>
+                        <input
+                          id="r-modelo"
+                          value={registro.modelo}
+                          onChange={(e) => setRegistro((r) => ({ ...r, modelo: e.target.value }))}
+                          autoComplete="off"
+                          required
+                          aria-required="true"
+                          placeholder="2021 / Boxer"
+                          className="mt-1 min-h-[48px] w-full rounded-boton border border-borde bg-white px-3 text-base outline-none focus:border-primario"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
                   {(errorRegistro || error) && (
                     <p className="rounded-boton bg-ndfondo px-3 py-2 text-sm font-medium text-nd">
                       {errorRegistro || error}
+                    </p>
+                  )}
+
+                  {!cuerpoRegistroValido && faltantes.length > 0 && (
+                    <p className="text-xs font-semibold text-secundario">
+                      Falta: {faltantes.join(', ')}.
                     </p>
                   )}
 

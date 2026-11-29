@@ -6,7 +6,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Bike, CheckCircle2, Clock, Phone } from 'lucide-react';
 import type { Transportista } from '../tipos';
-import { enlaceTel, enlaceWhatsApp, esperaTexto } from '../utils/formato';
+import { enlaceTel, enlaceWhatsApp, esperaTexto, vehiculoTexto } from '../utils/formato';
 import { minutosDesde } from '../utils/fechas';
 
 interface Props {
@@ -65,6 +65,12 @@ export default function FilaLibres({ libres, onDesignar, designandoId, deshabili
                         Siguiente
                       </span>
                     )}
+                  </div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                    <span className="inline-flex items-center gap-1 font-semibold text-primario">
+                      <Bike className="h-3.5 w-3.5" />
+                      {vehiculoTexto(t) || 'sin vehículo registrado'}
+                    </span>
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-secundario">
                     <span className="inline-flex items-center gap-1">

@@ -49,7 +49,7 @@ import {
   tiempoRestanteTexto,
   urlMapa,
 } from '../utils/formato';
-import { obtenerUbicacion, urlPunto } from '../utils/geo';
+import { distanciaMetros, obtenerUbicacion, urlPunto } from '../utils/geo';
 import { useRefrescoVivo } from '../utils/useRefrescoVivo';
 
 const CLAVE_PANEL = 'panel-transportista';
@@ -89,6 +89,8 @@ export default function PanelTransportista() {
   );
   const [ubicando, setUbicando] = useState(false);
   const [distancia, setDistancia] = useState<number | null>(null);
+  /** Distancia medida cuando el punto rechazó el turno, para poder explicarlo. */
+  const [rechazo, setRechazo] = useState<{ distancia: number; limite: number } | null>(null);
   const [pushEstado, setPushEstado] = useState<EstadoPush | ''>('');
   const [pushGuardado, setPushGuardado] = useState(false);
   const [pushMensaje, setPushMensaje] = useState('');
@@ -194,7 +196,8 @@ export default function PanelTransportista() {
     guardarCache(CLAVE_PANEL, datos);
     setPanel(datos);
     revisarCarrera(datos);
-    setError('');
+    // Ojo: aquí NO se borra el error. El refresco automático cada 8 s tapaba los
+    // mensajes de "no puedes entrar a la fila" antes de que se pudieran leer.
   }, [revisarCarrera]);
 
   const { refrescar } = useRefrescoVivo(consultar, 8000);
@@ -316,6 +319,7 @@ export default function PanelTransportista() {
     // Primer toque del transportista: se aprovecha para pedir el push (Nivel B).
     if (firebaseConfigurado() && !tokenGuardado()) void activarAvisos(true);
     setError('');
+    setRechazo(null);
 
     // 1) Ubicación. RutaYa despacha desde un punto fijo: sin GPS no hay turno.
     setUbicando(true);
@@ -361,6 +365,13 @@ export default function PanelTransportista() {
     } catch (problema) {
       setDistancia(null);
       setError(mensajeDeError(problema));
+
+      // Si el rechazo es por estar lejos, se explica con la distancia medida.
+      if (problema instanceof ApiError && problema.code === 'FORBIDDEN') {
+        const medida = distanciaMetros(ubicacion.lat, ubicacion.lng, punto.lat, punto.lng);
+        setRechazo(isFinite(medida) ? { distancia: Math.round(medida), limite: punto.radioMetros } : null);
+      }
+
       avisar(mensajeDeError(problema), 'error');
       await refrescar();
     } finally {
@@ -505,7 +516,25 @@ export default function PanelTransportista() {
         )}
 
         {error && (
-          <p className="mb-3 rounded-tarjeta bg-ndfondo px-4 py-3 text-sm font-medium text-nd">{error}</p>
+          <div className="mb-3 rounded-tarjeta bg-ndfondo px-4 py-3">
+            <p className="text-sm font-medium text-nd">{error}</p>
+            {rechazo && (
+              <>
+                <p className="tnum mt-1 text-xs font-semibold text-nd">
+                  El GPS te ubica a {rechazo.distancia} m del punto. El límite es {rechazo.limite} m.
+                </p>
+                <a
+                  href={urlPunto(punto.lat, punto.lng)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-nd underline underline-offset-2"
+                >
+                  <Navigation className="h-3.5 w-3.5" />
+                  Ver dónde es el punto ({punto.nombre})
+                </a>
+              </>
+            )}
+          </div>
         )}
 
         {verHistorial ? (

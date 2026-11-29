@@ -7,6 +7,9 @@ export type Rol = 'admin' | 'operador' | 'usuario';
 
 export type EstadoTransportista = 'libre' | 'en_ruta' | 'no_disponible';
 
+/** Vehículos que despacha el negocio. */
+export type TipoVehiculo = 'moto' | 'motocarro' | 'carro' | 'otro';
+
 export type EstadoPedido = 'pendiente' | 'en_ruta' | 'entregado' | 'cancelado';
 
 /** Columnas de sistema que agrega el backend a todo registro. */
@@ -30,6 +33,12 @@ export interface Transportista extends Registro {
   activo: boolean | string | number;
   entregasTotal: number | string;
   ultimaEntregaEn: string;
+  /** Vehículo con el que hace los viajes. */
+  tipoVehiculo?: TipoVehiculo | string;
+  placa?: string;
+  marca?: string;
+  color?: string;
+  modelo?: string;
 }
 
 export interface Pedido extends Registro {
@@ -78,10 +87,16 @@ export interface RespuestaPin {
   nuevo: boolean;
 }
 
+/** Datos que se piden al registrarse como transportista. */
 export interface RegistroNuevo {
   nombre: string;
   ci: string;
   telefono: string;
+  tipoVehiculo: TipoVehiculo | string;
+  placa: string;
+  marca: string;
+  color: string;
+  modelo: string;
 }
 
 export interface ListaRespuesta<T> {
