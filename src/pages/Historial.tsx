@@ -15,7 +15,7 @@ import type {
   Transportista,
 } from '../tipos';
 import { avisar } from '../components/Aviso';
-import { minutosTexto, numeroPedido, dinero, etiquetaEstado } from '../utils/formato';
+import { minutosTexto, numeroPedido, dinero, etiquetaEstado, viajeTexto } from '../utils/formato';
 import {
   ayerClave,
   claveDia,
@@ -174,6 +174,8 @@ export default function Historial() {
       'Teléfono',
       'Destino',
       'Transportista',
+      'Tipo de viaje',
+      'Pasajeros',
       'Valor',
       'Medio de pago',
       'Estimado (min)',
@@ -193,6 +195,8 @@ export default function Historial() {
         p.clienteTelefono || '',
         p.destino,
         p.transportistaNombre || '',
+        viajeTexto(p),
+        String(Number(p.pasajeros) || ''),
         String(Number(p.valor) || 0),
         p.metodoPago || '',
         String(estimado),
@@ -359,6 +363,7 @@ export default function Historial() {
                     <th className="px-3 py-2 font-bold">Pasajero</th>
                     <th className="px-3 py-2 font-bold">Destino</th>
                     <th className="px-3 py-2 font-bold">Transportista</th>
+                    <th className="px-3 py-2 font-bold">Viaje</th>
                     <th className="px-3 py-2 text-right font-bold">Valor</th>
                     <th className="px-3 py-2 text-right font-bold">Estimado</th>
                     <th className="px-3 py-2 text-right font-bold">Real</th>
@@ -382,6 +387,9 @@ export default function Historial() {
                         <td className="max-w-[160px] truncate px-3 py-2 font-medium">{p.cliente}</td>
                         <td className="max-w-[200px] truncate px-3 py-2 text-secundario">{p.destino}</td>
                         <td className="max-w-[140px] truncate px-3 py-2">{p.transportistaNombre || '—'}</td>
+                        <td className="whitespace-nowrap px-3 py-2 text-xs font-semibold text-secundario">
+                          {viajeTexto(p) || '—'}
+                        </td>
                         <td className="tnum px-3 py-2 text-right font-semibold">
                           {Number(p.valor) > 0 ? dinero(p.valor) : '—'}
                         </td>
@@ -441,6 +449,9 @@ export default function Historial() {
                       </div>
                       <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-secundario">
                         <span>{formatearFechaHora(p.creadoEn)}</span>
+                        {viajeTexto(p) && (
+                          <span className="font-semibold text-tinta">{viajeTexto(p)}</span>
+                        )}
                         {Number(p.valor) > 0 && (
                           <span className="tnum font-bold text-tinta">{dinero(p.valor)}</span>
                         )}

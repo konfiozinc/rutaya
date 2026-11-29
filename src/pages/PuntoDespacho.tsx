@@ -26,6 +26,9 @@ import { dinero } from '../utils/formato';
 const CLAVE_PUNTO = 'punto-despacho';
 const CLAVE_TARIFA = 'tarifa-por-defecto';
 
+/** Precio por pasajero del viaje normal cuando el servidor no responde. */
+const TARIFA_NORMAL = 3000;
+
 /** Lee un número escrito a mano ("6,31" o "6.31"). Devuelve null si no sirve. */
 function numeroEscrito(valor: string): number | null {
   const limpio = String(valor || '').replace(',', '.').trim();
@@ -71,12 +74,12 @@ export default function PuntoDespachoScreen() {
   const cargarTarifa = useCallback(async () => {
     try {
       const datos = await leerTarifa();
-      const valor = datos.tarifaPorDefecto;
+      const valor = Number(datos.tarifaNormalPasajero || datos.tarifaPorDefecto || 0) || null;
       setTarifaGuardada(valor);
       setTarifaTexto(valor ? String(valor) : '');
       if (valor) guardarCache(CLAVE_TARIFA, valor);
     } catch (problema) {
-      // sin tarifa la pantalla sigue sirviendo; el operador la escribe a mano
+      // con el valor por defecto la pantalla sigue sirviendo
     }
   }, []);
 
@@ -175,9 +178,10 @@ export default function PuntoDespachoScreen() {
     setError('');
     try {
       const datos = await fijarTarifa(valor);
-      setTarifaGuardada(datos.tarifaPorDefecto);
-      setTarifaTexto(datos.tarifaPorDefecto ? String(datos.tarifaPorDefecto) : '');
-      if (datos.tarifaPorDefecto) guardarCache(CLAVE_TARIFA, datos.tarifaPorDefecto);
+      const efectiva = Number(datos.tarifaNormalPasajero || datos.tarifaPorDefecto || 0) || null;
+      setTarifaGuardada(efectiva);
+      setTarifaTexto(efectiva ? String(efectiva) : '');
+      if (efectiva) guardarCache(CLAVE_TARIFA, efectiva);
       avisar(datos.mensaje, 'ok');
     } catch (problema) {
       setError(mensajeDeError(problema));
@@ -380,30 +384,29 @@ export default function PuntoDespachoScreen() {
         )}
       </section>
 
-      {/* Tarifa fija */}
+      {/* Tarifas */}
       <section className="rounded-tarjeta border border-borde bg-superficie p-4 shadow-suave">
         <h2 className="flex items-center gap-2 font-titulo text-lg font-extrabold">
           <Banknote className="h-5 w-5 text-libre" />
-          Tarifa del viaje
+          Tarifas del viaje
         </h2>
         <p className="mt-1 text-sm text-secundario">
-          Si todos los viajes valen lo mismo, guárdalo aquí: al despachar el valor ya viene puesto y
-          el operador solo toca «Despachar». Si lo dejas vacío, el operador escribe la tarifa en
-          cada carrera.
+          <strong className="text-tinta">Viaje normal:</strong> el valor se calcula solo, precio por
+          pasajero × pasajeros. El operador no lo escribe.
+        </p>
+        <p className="mt-1 text-sm text-secundario">
+          <strong className="text-tinta">Viaje expreso:</strong> el operador escribe el valor, porque
+          depende de la distancia.
         </p>
 
-        <p
-          className={`mt-2 inline-block rounded-full px-2 py-0.5 text-[11px] font-bold uppercase ${
-            tarifaGuardada
-              ? 'bg-librefondo text-libre'
-              : 'bg-blanco text-secundario'
-          }`}
-        >
-          {tarifaGuardada ? 'Tarifa fija: ' + dinero(tarifaGuardada) : 'La escribe el operador'}
+        <p className="mt-2 inline-block rounded-full bg-librefondo px-2 py-0.5 text-[11px] font-bold uppercase text-libre">
+          {tarifaGuardada
+            ? 'Normal: ' + dinero(tarifaGuardada) + ' por pasajero'
+            : 'Normal: ' + dinero(TARIFA_NORMAL) + ' por pasajero (estándar)'}
         </p>
 
         <label htmlFor="tarifa" className="mt-3 block text-sm font-semibold text-tinta">
-          Valor del viaje
+          Precio por pasajero del viaje normal
         </label>
         <div className="mt-1 flex items-center gap-2">
           <div className="flex min-h-[48px] flex-1 items-center gap-2 rounded-boton border border-borde bg-white px-3">
@@ -414,7 +417,7 @@ export default function PuntoDespachoScreen() {
               autoComplete="off"
               value={tarifaTexto}
               onChange={(e) => setTarifaTexto(e.target.value)}
-              placeholder="5000"
+              placeholder={String(TARIFA_NORMAL)}
               className="tnum w-full bg-transparent text-base font-bold text-[#0F172A] outline-none"
             />
           </div>
@@ -428,19 +431,23 @@ export default function PuntoDespachoScreen() {
             className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-boton bg-primario px-4 text-sm font-extrabold text-white disabled:opacity-50"
           >
             <CheckCircle2 className="h-4 w-4" />
-            {guardandoTarifa ? 'Guardando…' : 'Guardar tarifa fija'}
+            {guardandoTarifa ? 'Guardando…' : 'Guardar precio por pasajero'}
           </button>
-          {tarifaGuardada && (
-            <button
-              type="button"
-              onClick={() => void guardarTarifa(null)}
-              disabled={guardandoTarifa}
-              className="min-h-[48px] rounded-boton border border-borde bg-white px-3 text-sm font-bold text-secundario disabled:opacity-60"
-            >
-              Quitar
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => void guardarTarifa(null)}
+            disabled={guardandoTarifa}
+            className="min-h-[48px] rounded-boton border border-borde bg-white px-3 text-sm font-bold text-secundario disabled:opacity-60"
+          >
+            Volver a {dinero(TARIFA_NORMAL)}
+          </button>
         </div>
+
+        <p className="mt-2 text-xs text-secundario">
+          Ejemplos: 1 pasajero {dinero((tarifaGuardada || TARIFA_NORMAL) * 1)} · 2 pasajeros{' '}
+          {dinero((tarifaGuardada || TARIFA_NORMAL) * 2)} · 3 pasajeros{' '}
+          {dinero((tarifaGuardada || TARIFA_NORMAL) * 3)}.
+        </p>
       </section>
 
       <p className="px-1 text-xs text-secundario">

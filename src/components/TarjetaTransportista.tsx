@@ -7,7 +7,15 @@ import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { CheckCircle2, ChevronDown, Clock, MapPin, Phone } from 'lucide-react';
 import type { Pedido, Transportista } from '../tipos';
-import { avancePorcentaje, enlaceTel, enlaceWhatsApp, minutosTexto, numeroPedido } from '../utils/formato';
+import {
+  avancePorcentaje,
+  dinero,
+  enlaceTel,
+  enlaceWhatsApp,
+  minutosTexto,
+  numeroPedido,
+  viajeTexto,
+} from '../utils/formato';
 import { minutosDesde } from '../utils/fechas';
 
 interface Props {
@@ -92,6 +100,22 @@ export default function TarjetaTransportista({
                   <MapPin className="h-3.5 w-3.5" />
                   <span className="truncate">{pedido.destino}</span>
                 </span>
+              </p>
+              <p className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                {viajeTexto(pedido) && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 font-bold uppercase ${
+                      String(pedido.tipoViaje || '').toLowerCase() === 'expreso'
+                        ? 'bg-aviso/15 text-aviso'
+                        : 'bg-lienzo text-secundario'
+                    }`}
+                  >
+                    {viajeTexto(pedido)}
+                  </span>
+                )}
+                {Number(pedido.valor) > 0 && (
+                  <span className="tnum font-bold text-tinta">{dinero(pedido.valor)}</span>
+                )}
               </p>
 
               <div className="mt-2">

@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { CheckCircle2, MapPin, Navigation } from 'lucide-react';
 import type { Pedido } from '../tipos';
-import { minutosTexto, numeroPedido, urlMapa } from '../utils/formato';
+import { dinero, minutosTexto, numeroPedido, urlMapa, viajeTexto } from '../utils/formato';
 
 interface Props {
   pedido: Pedido;
@@ -66,9 +66,15 @@ export default function NuevaCarrera({ pedido, onVer, registrarSacudida }: Props
             <p className="text-center text-sm font-bold uppercase tracking-[0.2em] text-white/80">
               Nueva carrera
             </p>
-            <p className="tnum mt-2 text-center font-titulo text-6xl font-extrabold leading-none">
+            <p className="mt-2 text-center font-titulo text-6xl font-extrabold leading-none">
               {numeroPedido(pedido.numero)}
             </p>
+
+            {viajeTexto(pedido) ? (
+              <p className="mx-auto mt-3 inline-flex items-center gap-2 rounded-full bg-white/20 px-3 py-1 text-sm font-bold text-white">
+                {viajeTexto(pedido)}
+              </p>
+            ) : null}
 
             <div className="mt-8 rounded-tarjeta bg-white/15 p-4 backdrop-blur">
               <p className="text-xs font-bold uppercase tracking-wide text-white/70">Pasajero</p>
@@ -82,6 +88,10 @@ export default function NuevaCarrera({ pedido, onVer, registrarSacudida }: Props
 
               <p className="mt-4 text-lg font-semibold text-white/90">
                 Tiempo estimado: {minutosTexto(pedido.tiempoEstimado)}
+              </p>
+
+              <p className="mt-1 text-lg font-bold text-white">
+                Cobrar: {dinero(pedido.valor)}
               </p>
 
               {pedido.notas ? (

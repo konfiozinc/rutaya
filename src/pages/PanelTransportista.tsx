@@ -43,11 +43,13 @@ import { activarPush, diagnosticoPush, soportePush, textoDiagnostico, tokenGuard
 import { firebaseConfigurado } from '../firebase-config';
 import { minutosEntre, minutosDesde, formatearHora, formatearFechaHora, esHoy } from '../utils/fechas';
 import {
+  dinero,
   minutosTexto,
   numeroPedido,
   plural,
   tiempoRestanteTexto,
   urlMapa,
+  viajeTexto,
 } from '../utils/formato';
 import { distanciaMetros, obtenerUbicacion, urlPunto } from '../utils/geo';
 import { useRefrescoVivo } from '../utils/useRefrescoVivo';
@@ -576,6 +578,12 @@ export default function PanelTransportista() {
                       </div>
                       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-secundario">
                         <span>{formatearFechaHora(p.designadoEn || p.creadoEn)}</span>
+                        {viajeTexto(p) && (
+                          <span className="font-semibold text-tinta">{viajeTexto(p)}</span>
+                        )}
+                        {Number(p.valor) > 0 && (
+                          <span className="tnum font-bold text-tinta">{dinero(p.valor)}</span>
+                        )}
                         <span className="tnum">
                           Estimado {minutosTexto(estimado)} · Real {p.estado === 'entregado' ? minutosTexto(real) : '—'}
                         </span>
@@ -718,6 +726,9 @@ export default function PanelTransportista() {
                       En ruta · Carrera {numeroPedido(pedido?.numero)}
                     </p>
                     <p className="mt-1 text-2xl font-extrabold leading-tight">{pedido?.cliente || '—'}</p>
+                    <p className="mt-1 text-sm font-semibold text-white/85">
+                      {viajeTexto(pedido)} · Cobrar {dinero(pedido?.valor)}
+                    </p>
                   </div>
 
                   <div className="px-4 py-4">

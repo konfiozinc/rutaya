@@ -22,7 +22,7 @@ import { list, mensajeDeError } from '../api';
 import type { Pedido, Transportista } from '../tipos';
 import { avisar } from '../components/Aviso';
 import { formatearFechaHora, hoyClave, claveDia, ayerClave } from '../utils/fechas';
-import { minutosTexto, numeroPedido, porcentaje, dinero } from '../utils/formato';
+import { minutosTexto, numeroPedido, porcentaje, dinero, viajeTexto } from '../utils/formato';
 
 /** Formato de dinero colombiano: 20000 -> $ 20.000 (vive en utils/formato). */
 export { dinero };
@@ -163,7 +163,7 @@ export default function CierreCaja() {
       ['Ticket promedio', String(resumen.ticket)],
       ['A tiempo (%)', String(resumen.aTiempo)],
       [],
-      ['Nº', 'Hora de finalización', 'Pasajero', 'Destino', 'Transportista', 'Valor', 'Medio', 'Minutos reales', 'Estimado'],
+      ['Nº', 'Hora de finalización', 'Pasajero', 'Destino', 'Transportista', 'Tipo de viaje', 'Pasajeros', 'Valor', 'Medio', 'Minutos reales', 'Estimado'],
     ];
 
     resumen.entregados.forEach((p) => {
@@ -173,6 +173,8 @@ export default function CierreCaja() {
         p.cliente,
         p.destino,
         p.transportistaNombre || '',
+        viajeTexto(p),
+        String(Number(p.pasajeros) || ''),
         String(Number(p.valor) || 0),
         p.metodoPago || '',
         String(Number(p.minutosReales) || 0),
@@ -426,6 +428,7 @@ export default function CierreCaja() {
                         {formatearFechaHora(p.entregadoEn)} · {p.transportistaNombre || 'sin asignar'} ·{' '}
                         {minutosTexto(p.minutosReales)}
                       </p>
+                      <p className="text-[11px] font-semibold text-secundario">{viajeTexto(p)}</p>
                     </div>
                     <div className="shrink-0 text-right">
                       <p className="tnum text-sm font-bold text-tinta">{dinero(p.valor)}</p>

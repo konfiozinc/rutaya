@@ -32,6 +32,7 @@ import type {
   OpcionLista,
   Pedido,
   ResultadoLote,
+  TipoViaje,
   Transportista,
 } from '../tipos';
 import { claveLista, guardarCache, leerCache } from '../store';
@@ -57,8 +58,14 @@ const CLAVE_PEDIDOS = claveLista('pedidos', OPTS_PEDIDOS);
 
 const TIEMPOS_RAPIDOS = [15, 20, 30, 45, 60];
 
-/** Se recuerda la tarifa fija para que el formulario abra con el valor puesto. */
+/** Se recuerda el precio por pasajero para que el formulario abra con el valor puesto. */
 const CLAVE_TARIFA = 'tarifa-por-defecto';
+
+/** Precio por pasajero del viaje normal si el servidor aún no responde. */
+const TARIFA_NORMAL = 3000;
+
+/** Pasajeros que admite un viaje normal. */
+const PASAJEROS_MAX = 20;
 
 function estaActivo(valor: boolean | string | number): boolean {
   if (valor === true || valor === 1) return true;
@@ -78,11 +85,12 @@ export default function PanelPedidos() {
   const [telefonoCliente, setTelefonoCliente] = useState('');
   const [destino, setDestino] = useState(DESTINO_POR_DEFECTO);
   const [tiempo, setTiempo] = useState(30);
-  const [tarifaFija, setTarifaFija] = useState<number | null>(() => leerCache<number>(CLAVE_TARIFA));
-  const [valor, setValor] = useState(() => {
-    const guardada = leerCache<number>(CLAVE_TARIFA);
-    return guardada ? String(guardada) : '';
-  });
+  /** Precio por pasajero del viaje normal (lo fija el dueño; por defecto 3000). */
+  const [baseNormal, setBaseNormal] = useState<number>(() => leerCache<number>(CLAVE_TARIFA) || TARIFA_NORMAL);
+  const [tipoViaje, setTipoViaje] = useState<TipoViaje>('normal');
+  const [pasajeros, setPasajeros] = useState(1);
+  /** Solo se usa en el viaje expreso: en el normal el valor lo pone el sistema. */
+  const [valor, setValor] = useState('');
   const [metodoPago, setMetodoPago] = useState('efectivo');
   const [notas, setNotas] = useState('');
   const [verNotas, setVerNotas] = useState(false);
@@ -167,21 +175,20 @@ export default function PanelPedidos() {
 
   const { refrescar } = useRefrescoVivo(consultar, 8000);
 
-  /* Tarifa fija del viaje: si el negocio la guardó, el valor ya viene puesto. */
+  /* Precio por pasajero del viaje normal: si el dueño lo cambió, manda el servidor. */
   useEffect(() => {
     let vigente = true;
     void (async () => {
       try {
         const datos = await leerTarifa();
         if (!vigente) return;
-        const guardada = datos.tarifaPorDefecto;
-        setTarifaFija(guardada);
-        if (guardada) {
-          guardarCache(CLAVE_TARIFA, guardada);
-          setValor((actual) => (String(actual).trim() === '' ? String(guardada) : actual));
+        const base = Number(datos.tarifaNormalPasajero || datos.tarifaPorDefecto || TARIFA_NORMAL);
+        if (base > 0) {
+          setBaseNormal(base);
+          guardarCache(CLAVE_TARIFA, base);
         }
       } catch (problema) {
-        // sin tarifa fija el operador escribe el valor como siempre
+        // con el valor por defecto el formulario sigue funcionando
       }
     })();
     return () => {
@@ -195,23 +202,31 @@ export default function PanelPedidos() {
   const digitosTelefono = telefonoCliente.replace(/\D/g, '').length;
   const telefonoValido = digitosTelefono >= 7;
 
+  /** Valor escrito a mano: se ignoran puntos, comas y símbolos de moneda. */
+  const valorNumerico = Math.max(0, Number(String(valor).replace(/\D/g, '')) || 0);
+
+  /** En el viaje normal el valor lo pone el sistema: precio por pasajero × pasajeros. */
+  const valorNormal = baseNormal * pasajeros;
+  const esNormal = tipoViaje === 'normal';
+  const valorACobrar = esNormal ? valorNormal : valorNumerico;
+
   const formularioValido =
     cliente.trim().length > 0 &&
     telefonoValido &&
     destino.trim().length > 0 &&
-    Number(tiempo) > 0;
+    Number(tiempo) > 0 &&
+    (esNormal ? pasajeros >= 1 : valorNumerico > 0);
 
   const destinoEsEnlace = /^https?:\/\//i.test(destino.trim());
-
-  /** Valor a cobrar: se ignoran puntos, comas y símbolos de moneda. */
-  const valorNumerico = Math.max(0, Number(String(valor).replace(/\D/g, '')) || 0);
 
   function limpiarFormulario() {
     setCliente('');
     setTelefonoCliente('');
     setDestino(DESTINO_POR_DEFECTO);
     setTiempo(30);
-    setValor(tarifaFija ? String(tarifaFija) : '');
+    setTipoViaje('normal');
+    setPasajeros(1);
+    setValor('');
     setMetodoPago('efectivo');
     setNotas('');
     setVerNotas(false);
@@ -223,6 +238,8 @@ export default function PanelPedidos() {
     if (!formularioValido) {
       if (!telefonoValido) {
         setErrorForm('El teléfono del pasajero es obligatorio: escribe al menos 7 dígitos.');
+      } else if (!esNormal && valorNumerico <= 0) {
+        setErrorForm('Escribe el valor del viaje expreso.');
       } else {
         setErrorForm('Faltan datos obligatorios: pasajero, destino y un tiempo mayor que cero.');
       }
@@ -240,8 +257,10 @@ export default function PanelPedidos() {
         clienteTelefono: telefonoCliente.trim() || undefined,
         destino: destino.trim(),
         tiempoEstimado: Number(tiempo),
-        valor: valorNumerico,
+        valor: valorACobrar,
         metodoPago: metodoPago,
+        tipoViaje: tipoViaje,
+        pasajeros: esNormal ? pasajeros : undefined,
         notas: notas.trim() || undefined,
         transportistaId: transportista?.id,
       });
@@ -500,45 +519,121 @@ export default function PanelPedidos() {
               </div>
             </div>
 
-            {/* Cobro del pedido */}
-            <div>
-              <label htmlFor="valor" className="text-sm font-semibold text-tinta">
-                Tarifa del viaje
-              </label>
-              <div className="mt-1 flex gap-2">
-                <div className="flex min-h-[48px] flex-1 items-center gap-2 rounded-boton border border-borde bg-white px-3">
-                  <span className="text-base font-bold text-secundario">$</span>
-                  <input
-                    id="valor"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    value={valor}
-                    onChange={(e) => setValor(e.target.value)}
-                    placeholder={tarifaFija ? String(tarifaFija) : '20.000'}
-                    className="tnum w-full bg-transparent text-base font-bold text-[#0F172A] outline-none"
-                  />
-                </div>
-                {tarifaFija && Number(String(valor).replace(/\D/g, '')) !== tarifaFija && (
+            {/* Tipo de viaje y cobro */}
+            <div className="rounded-boton border border-borde bg-lienzo p-3">
+              <span className="text-sm font-semibold text-tinta">Tipo de viaje</span>
+              <div className="mt-1 grid grid-cols-2 gap-2">
+                {[
+                  { id: 'normal' as TipoViaje, etiqueta: 'Normal', ayuda: 'Ruta fija' },
+                  { id: 'expreso' as TipoViaje, etiqueta: 'Expreso', ayuda: 'Valor a mano' },
+                ].map((opcion) => (
                   <button
+                    key={opcion.id}
                     type="button"
-                    onClick={() => setValor(String(tarifaFija))}
-                    className="min-h-[48px] shrink-0 rounded-boton border border-borde bg-white px-3 text-xs font-bold text-primario"
+                    onClick={() => setTipoViaje(opcion.id)}
+                    aria-pressed={tipoViaje === opcion.id}
+                    className={`flex min-h-[56px] flex-col items-center justify-center rounded-boton border text-sm font-extrabold transition-colors ${
+                      tipoViaje === opcion.id
+                        ? 'border-primario bg-primario text-white'
+                        : 'border-borde bg-white text-tinta hover:border-primario/50'
+                    }`}
                   >
-                    Volver a {dinero(tarifaFija)}
+                    {opcion.etiqueta}
+                    <span
+                      className={`text-[11px] font-semibold ${
+                        tipoViaje === opcion.id ? 'text-white/80' : 'text-secundario'
+                      }`}
+                    >
+                      {opcion.ayuda}
+                    </span>
                   </button>
-                )}
+                ))}
               </div>
-              {tarifaFija ? (
-                <p className="mt-1 text-xs font-semibold text-libre">
-                  Tarifa fija del viaje: {dinero(tarifaFija)} (ya viene puesta; puedes cambiarla).
-                </p>
-              ) : (
-                <p className="mt-1 text-xs text-secundario">
-                  Escribe lo que se cobra en esta carrera.
-                </p>
+
+              {esNormal && (
+                <div className="mt-3">
+                  <span className="text-sm font-semibold text-tinta">Cantidad de pasajeros</span>
+                  <div className="mt-1 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPasajeros((n) => Math.max(1, n - 1))}
+                      disabled={pasajeros <= 1}
+                      aria-label="Quitar un pasajero"
+                      className="min-h-[48px] w-14 rounded-boton border border-borde bg-white text-xl font-extrabold text-tinta disabled:opacity-40"
+                    >
+                      −
+                    </button>
+                    <input
+                      id="pasajeros"
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={PASAJEROS_MAX}
+                      value={pasajeros}
+                      onChange={(e) => {
+                        const n = Math.round(Number(e.target.value) || 0);
+                        setPasajeros(Math.min(PASAJEROS_MAX, Math.max(1, n)));
+                      }}
+                      aria-label="Cantidad de pasajeros"
+                      className="tnum min-h-[48px] w-20 rounded-boton border border-borde bg-white text-center text-lg font-extrabold text-[#0F172A] outline-none focus:border-primario"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setPasajeros((n) => Math.min(PASAJEROS_MAX, n + 1))}
+                      disabled={pasajeros >= PASAJEROS_MAX}
+                      aria-label="Agregar un pasajero"
+                      className="min-h-[48px] w-14 rounded-boton border border-borde bg-white text-xl font-extrabold text-tinta disabled:opacity-40"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
               )}
 
-              <div className="mt-2 grid grid-cols-2 gap-2">
+              <div className="mt-3">
+                <label htmlFor="valor" className="text-sm font-semibold text-tinta">
+                  {esNormal ? 'Valor de la carrera (automático)' : 'Valor de la carrera'}
+                </label>
+                <div
+                  className={`mt-1 flex min-h-[56px] items-center gap-2 rounded-boton border px-3 ${
+                    esNormal ? 'border-libre/40 bg-librefondo' : 'border-borde bg-white'
+                  }`}
+                >
+                  <span className="text-base font-bold text-secundario">$</span>
+                  {esNormal ? (
+                    <output
+                      id="valor"
+                      aria-label="Valor de la carrera"
+                      className="tnum w-full text-lg font-extrabold text-libre"
+                    >
+                      {valorNormal.toLocaleString('es-CO')}
+                    </output>
+                  ) : (
+                    <input
+                      id="valor"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      value={valor}
+                      onChange={(e) => setValor(e.target.value)}
+                      placeholder="20.000"
+                      className="tnum w-full bg-transparent text-lg font-extrabold text-[#0F172A] outline-none"
+                    />
+                  )}
+                </div>
+                {esNormal ? (
+                  <p className="mt-1 text-xs font-semibold text-libre">
+                    {dinero(baseNormal)} × {pasajeros} pasajero{pasajeros === 1 ? '' : 's'} ={' '}
+                    {dinero(valorNormal)}. No se puede cambiar a mano: cambia los pasajeros o elige
+                    Expreso.
+                  </p>
+                ) : (
+                  <p className="mt-1 text-xs text-secundario">
+                    Escribe lo que se cobra en este viaje (depende de la distancia).
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-2">
                 {[
                   { id: 'efectivo', etiqueta: 'Efectivo' },
                   { id: 'transferencia', etiqueta: 'Transferencia' },

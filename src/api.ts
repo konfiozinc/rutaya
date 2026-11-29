@@ -182,14 +182,22 @@ export const fijarPunto = (p: {
 export const restablecerPunto = () =>
   api<{ punto: PuntoDespacho; restablecidoEn: string }>('restablecerPunto');
 
-/** Tarifa fija del viaje (null si el operador la escribe a mano). */
-export const tarifa = () => api<{ tarifaPorDefecto: number | null }>('tarifa');
+/** Estructura de tarifas vigente: el viaje normal se cobra por pasajero. */
+export const tarifa = () =>
+  api<{
+    tarifaNormalPasajero: number;
+    tarifaPorDefecto?: number;
+    tarifaNormalPorDefecto?: number;
+    tiposViaje?: string[];
+    pasajerosMax?: number;
+  }>('tarifa');
 
-/** El administrador fija la tarifa fija; con valor 0 o vacío la quita. */
+/** El administrador cambia el precio por pasajero del viaje normal; 0 lo deja en 3000. */
 export const fijarTarifa = (valor: number | null) =>
   api<{
-    tarifaPorDefecto: number | null;
-    modo: 'fija' | 'manual';
+    tarifaNormalPasajero: number;
+    tarifaPorDefecto?: number;
+    modo: 'fija' | 'estandar';
     mensaje: string;
     fijadaEn?: string;
     por?: string;
@@ -206,6 +214,8 @@ export const crearPedido = (p: {
   tiempoEstimado: number;
   valor?: number;
   metodoPago?: string;
+  tipoViaje?: string;
+  pasajeros?: number;
   notas?: string;
   clienteTelefono?: string;
   transportistaId?: string;

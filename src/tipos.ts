@@ -10,6 +10,13 @@ export type EstadoTransportista = 'libre' | 'en_ruta' | 'no_disponible';
 /** Vehículos que despacha el negocio. */
 export type TipoVehiculo = 'moto' | 'motocarro' | 'carro' | 'otro';
 
+/**
+ * Tipo de viaje:
+ * - `normal`: el valor se calcula solo (precio por pasajero × pasajeros).
+ * - `expreso`: el operador escribe el valor (depende de la distancia).
+ */
+export type TipoViaje = 'normal' | 'expreso';
+
 export type EstadoPedido = 'pendiente' | 'en_ruta' | 'entregado' | 'cancelado';
 
 /** Columnas de sistema que agrega el backend a todo registro. */
@@ -52,6 +59,10 @@ export interface Pedido extends Registro {
   valor: number | string;
   /** 'efectivo' | 'transferencia'. */
   metodoPago: string;
+  /** `normal` (valor automático) o `expreso` (valor escrito por el operador). */
+  tipoViaje?: TipoViaje | string;
+  /** Pasajeros del viaje normal; vacío en los expresos. */
+  pasajeros?: number | string;
   notas: string;
   estado: EstadoPedido;
   transportistaId: string;

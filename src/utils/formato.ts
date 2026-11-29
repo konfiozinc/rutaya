@@ -158,7 +158,24 @@ export function etiquetaEstado(estado: string | null | undefined): string {
   return e || '—';
 }
 
-/** Vehículo del transportista en una línea: "Moto Bajaj Boxer · ABC12D". */
+/** "Normal (2 pasajeros)" / "Expreso" / "Normal" según la carrera. */
+export function viajeTexto(p: {
+  tipoViaje?: string | null;
+  pasajeros?: number | string | null;
+} | null | undefined): string {
+  if (!p) return '';
+  const tipo = String(p.tipoViaje || '').toLowerCase().trim();
+  const pasajeros = Math.round(Number(p.pasajeros) || 0);
+  if (tipo === 'expreso') return 'Expreso';
+  if (tipo === 'normal') {
+    if (pasajeros > 0) {
+      return `Normal (${pasajeros} pasajero${pasajeros === 1 ? '' : 's'})`;
+    }
+    return 'Normal';
+  }
+  return pasajeros > 0 ? `Normal (${pasajeros} pasajeros)` : '';
+}
+
 export function vehiculoTexto(t: {
   tipoVehiculo?: string | null;
   marca?: string | null;
