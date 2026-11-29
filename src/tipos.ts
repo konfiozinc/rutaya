@@ -110,10 +110,30 @@ export interface MiPanel {
   historial: Pedido[];
 }
 
+/** Punto de despacho: el sitio fijo desde donde salen los viajes. */
+export interface PuntoDespacho {
+  nombre: string;
+  direccion: string;
+  lat: number;
+  lng: number;
+  /** Radio en metros dentro del cual se permite hacer turno. */
+  radioMetros: number;
+  /** Si es false, el turno no exige estar en el punto. */
+  activa: boolean;
+  /** true si las coordenadas las fijó el administrador desde su teléfono. */
+  exacto: boolean;
+}
+
 export interface RespuestaEstoyLibre {
   transportista: Transportista;
   posicion: number | null;
   enCola: number;
+  /** Punto de despacho vigente cuando se pidió el turno. */
+  punto?: PuntoDespacho;
+  /** Metros medidos entre el transportista y el punto (null si no aplica). */
+  distancia?: number | null;
+  /** false cuando la geocerca está desactivada. */
+  geocercaActiva?: boolean;
 }
 
 export interface RespuestaEntregado {
@@ -149,6 +169,7 @@ export type CodigoError =
   | 'NOT_FOUND'
   | 'CONFLICT'
   | 'BAD_REQUEST'
+  | 'INVALID'
   | 'TOO_LARGE'
   | 'RATE_LIMIT'
   | 'BUSY'

@@ -89,11 +89,11 @@ export default function Tablero() {
     const listaP = resP as ResultadoLote<ListaRespuesta<Pedido>>;
 
     if (listaT.ok && listaT.data) {
-      setTransportistas(listaT.data.items || []);
+      setTransportistas((listaT.data.items || []).filter(Boolean));
       guardarCache(CLAVE_TRANSPORTISTAS, listaT.data);
     }
     if (listaP.ok && listaP.data) {
-      setPedidos(listaP.data.items || []);
+      setPedidos((listaP.data.items || []).filter(Boolean));
       guardarCache(CLAVE_PEDIDOS, listaP.data);
     }
     if (!listaT.ok && !listaP.ok) throw new Error('Sin datos');
@@ -297,7 +297,7 @@ export default function Tablero() {
                       <div className="min-w-0">
                         <p className="truncate font-semibold text-tinta">{t.nombre}</p>
                         <p className="truncate text-xs text-secundario">
-                          {pedido ? `${numeroPedido(pedido.numero)} · ${pedido.cliente}` : 'Sin pedido'}
+                          {pedido ? `${numeroPedido(pedido.numero)} · ${pedido.cliente}` : 'Sin carrera'}
                         </p>
                       </div>
                       <span

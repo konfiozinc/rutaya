@@ -71,7 +71,7 @@ export default function NuevaCarrera({ pedido, onVer, registrarSacudida }: Props
             </p>
 
             <div className="mt-8 rounded-tarjeta bg-white/15 p-4 backdrop-blur">
-              <p className="text-xs font-bold uppercase tracking-wide text-white/70">Cliente</p>
+              <p className="text-xs font-bold uppercase tracking-wide text-white/70">Pasajero</p>
               <p className="mt-1 text-2xl font-bold leading-tight">{pedido.cliente}</p>
 
               <p className="mt-4 text-xs font-bold uppercase tracking-wide text-white/70">Destino</p>

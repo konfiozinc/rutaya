@@ -69,6 +69,12 @@ export function esEnlace(texto: string | null | undefined): boolean {
 export const PAIS_MAPA = 'Colombia';
 
 /**
+ * Destino que la central usa casi siempre: el barrio La Nueva Jerusalén.
+ * El campo se puede editar; esto solo evita volver a escribirlo cada vez.
+ */
+export const DESTINO_POR_DEFECTO = 'La Nueva Jerusalén';
+
+/**
  * Nombres que, si ya vienen escritos en el destino, hacen innecesario el sufijo
  * (para no escribir "…, Bogotá, Colombia" ni "…, Colombia, Colombia").
  */

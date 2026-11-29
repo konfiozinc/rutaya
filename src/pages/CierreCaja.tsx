@@ -155,7 +155,7 @@ export default function CierreCaja() {
       ['Ticket promedio', String(resumen.ticket)],
       ['A tiempo (%)', String(resumen.aTiempo)],
       [],
-      ['Nº', 'Hora de entrega', 'Cliente', 'Destino', 'Transportista', 'Valor', 'Medio', 'Minutos reales', 'Estimado'],
+      ['Nº', 'Hora de finalización', 'Pasajero', 'Destino', 'Transportista', 'Valor', 'Medio', 'Minutos reales', 'Estimado'],
     ];
 
     resumen.entregados.forEach((p) => {
@@ -429,7 +429,7 @@ export default function CierreCaja() {
           </section>
 
           <p className="pb-2 text-center text-[11px] text-secundario">
-            {delDia.length} pedidos registrados el {fecha} · {transportistasActivos.length} transportistas activos
+            {delDia.length} carreras registradas el {fecha} · {transportistasActivos.length} transportistas activos
           </p>
         </>
       )}

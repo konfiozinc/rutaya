@@ -1,5 +1,5 @@
 /**
- * RutaYa · historial de pedidos (admin y operador).
+ * RutaYa · historial de carreras (admin y operador).
  * Tabla en escritorio, tarjetas en celular, buscador, filtros, CSV y detalle con línea de tiempo.
  */
 
@@ -31,9 +31,9 @@ type Rango = 'todo' | 'hoy' | 'ayer' | '7d' | 'mes' | 'personalizado';
 
 const ESTADOS: Array<{ valor: EstadoPedido | 'todos'; etiqueta: string }> = [
   { valor: 'todos', etiqueta: 'Todos' },
-  { valor: 'pendiente', etiqueta: 'Pendiente' },
+  { valor: 'pendiente', etiqueta: 'En espera' },
   { valor: 'en_ruta', etiqueta: 'En ruta' },
-  { valor: 'entregado', etiqueta: 'Entregado' },
+  { valor: 'entregado', etiqueta: 'Finalizado' },
   { valor: 'cancelado', etiqueta: 'Cancelado' },
 ];
 
@@ -98,9 +98,9 @@ export default function Historial() {
       const listaT = resT as ResultadoLote<ListaRespuesta<Transportista>>;
       const listaP = resP as ResultadoLote<ListaRespuesta<Pedido>>;
 
-      if (listaT.ok && listaT.data) setTransportistas(listaT.data.items || []);
+      if (listaT.ok && listaT.data) setTransportistas((listaT.data.items || []).filter(Boolean));
       if (listaP.ok && listaP.data) {
-        setPedidos(listaP.data.items || []);
+        setPedidos((listaP.data.items || []).filter(Boolean));
         setTotal(listaP.data.total || 0);
       } else if (!listaP.ok) {
         avisar(listaP.error || 'No se pudo cargar el historial', 'error');
@@ -169,7 +169,7 @@ export default function Historial() {
     const cabecera = [
       'Número',
       'Fecha',
-      'Cliente',
+      'Pasajero',
       'Destino',
       'Transportista',
       'Estimado (min)',
@@ -207,7 +207,7 @@ export default function Historial() {
     enlace.click();
     document.body.removeChild(enlace);
     URL.revokeObjectURL(enlace.href);
-    avisar('Descargamos el CSV con los pedidos filtrados', 'ok');
+    avisar('Descargamos el CSV con las carreras filtradas', 'ok');
   }
 
   const totalPaginas = Math.max(1, Math.ceil(total / PAGINA));
@@ -222,7 +222,7 @@ export default function Historial() {
             <input
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar por cliente, destino o número"
+              placeholder="Buscar por pasajero, destino o número"
               className="min-h-[48px] w-full bg-transparent text-base outline-none placeholder:text-secundario/60"
             />
             {busqueda && (
@@ -310,7 +310,7 @@ export default function Historial() {
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-secundario">
-              {cargando ? 'Cargando…' : `${filtrados.length} de ${total} pedidos`}
+              {cargando ? 'Cargando…' : `${filtrados.length} de ${total} carreras`}
             </p>
             <button
               type="button"
@@ -336,7 +336,7 @@ export default function Historial() {
         ) : filtrados.length === 0 ? (
           <div className="p-8 text-center">
             <Search className="mx-auto mb-2 h-8 w-8 text-secundario" />
-            <p className="font-semibold text-tinta">No hay pedidos con esos filtros</p>
+            <p className="font-semibold text-tinta">No hay carreras con esos filtros</p>
             <p className="mt-1 text-sm text-secundario">Prueba con otro estado o cambia las fechas.</p>
           </div>
         ) : (
@@ -348,7 +348,7 @@ export default function Historial() {
                   <tr className="text-left text-[11px] uppercase tracking-wide text-secundario">
                     <th className="px-3 py-2 font-bold">Nº</th>
                     <th className="px-3 py-2 font-bold">Fecha</th>
-                    <th className="px-3 py-2 font-bold">Cliente</th>
+                    <th className="px-3 py-2 font-bold">Pasajero</th>
                     <th className="px-3 py-2 font-bold">Destino</th>
                     <th className="px-3 py-2 font-bold">Transportista</th>
                     <th className="px-3 py-2 text-right font-bold">Estimado</th>
@@ -531,7 +531,7 @@ export default function Historial() {
                 <li className="flex gap-3">
                   <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-secundario" />
                   <div>
-                    <p className="text-sm font-bold text-tinta">Pedido creado</p>
+                    <p className="text-sm font-bold text-tinta">Carrera creada</p>
                     <p className="text-xs text-secundario">{formatearFechaHora(detalle.creadoEn)}</p>
                   </div>
                 </li>

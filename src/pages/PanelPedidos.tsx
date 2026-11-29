@@ -1,6 +1,6 @@
 /**
- * RutaYa · panel de pedidos (admin y operador). Pantalla principal.
- * Izquierda: nuevo pedido. Derecha: fila de libres, pendientes y ocupados.
+ * RutaYa · panel de despacho (admin y operador). Pantalla principal.
+ * Izquierda: nueva carrera. Derecha: fila de libres, en espera y ocupados.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -37,7 +37,14 @@ import { claveLista, guardarCache, leerCache } from '../store';
 import { avisar } from '../components/Aviso';
 import FilaLibres from '../components/FilaLibres';
 import TarjetaTransportista from '../components/TarjetaTransportista';
-import { destinoParaMapa, enlaceWhatsApp, minutosTexto, numeroPedido, urlMapa } from '../utils/formato';
+import {
+  destinoParaMapa,
+  enlaceWhatsApp,
+  minutosTexto,
+  numeroPedido,
+  urlMapa,
+  DESTINO_POR_DEFECTO,
+} from '../utils/formato';
 import { minutosDesde } from '../utils/fechas';
 import { useRefrescoVivo } from '../utils/useRefrescoVivo';
 
@@ -64,7 +71,7 @@ export default function PanelPedidos() {
 
   const [cliente, setCliente] = useState('');
   const [telefonoCliente, setTelefonoCliente] = useState('');
-  const [destino, setDestino] = useState('');
+  const [destino, setDestino] = useState(DESTINO_POR_DEFECTO);
   const [tiempo, setTiempo] = useState(30);
   const [valor, setValor] = useState('');
   const [metodoPago, setMetodoPago] = useState('efectivo');
@@ -137,11 +144,11 @@ export default function PanelPedidos() {
     const listaP = resP as ResultadoLote<ListaRespuesta<Pedido>>;
 
     if (listaT.ok && listaT.data) {
-      setTransportistas(listaT.data.items || []);
+      setTransportistas((listaT.data.items || []).filter(Boolean));
       guardarCache(CLAVE_TRANSPORTISTAS, listaT.data);
     }
     if (listaP.ok && listaP.data) {
-      setPedidos(listaP.data.items || []);
+      setPedidos((listaP.data.items || []).filter(Boolean));
       guardarCache(CLAVE_PEDIDOS, listaP.data);
     }
     if (!listaT.ok && !listaP.ok) {
@@ -171,7 +178,7 @@ export default function PanelPedidos() {
   function limpiarFormulario() {
     setCliente('');
     setTelefonoCliente('');
-    setDestino('');
+    setDestino(DESTINO_POR_DEFECTO);
     setTiempo(30);
     setValor('');
     setMetodoPago('efectivo');
@@ -184,9 +191,9 @@ export default function PanelPedidos() {
   async function guardarPedido(transportista?: Transportista) {
     if (!formularioValido) {
       if (!telefonoValido) {
-        setErrorForm('El teléfono del cliente es obligatorio: escribe al menos 7 dígitos.');
+        setErrorForm('El teléfono del pasajero es obligatorio: escribe al menos 7 dígitos.');
       } else {
-        setErrorForm('Faltan datos obligatorios: cliente, dirección y un tiempo mayor que cero.');
+        setErrorForm('Faltan datos obligatorios: pasajero, destino y un tiempo mayor que cero.');
       }
       return;
     }
@@ -210,13 +217,13 @@ export default function PanelPedidos() {
 
       if (transportista) {
         avisar(
-          `Pedido ${numeroPedido(respuesta.pedido.numero)} designado a ${transportista.nombre} · ${
+          `Carrera ${numeroPedido(respuesta.pedido.numero)} despachada a ${transportista.nombre} · ${
             respuesta.correoEnviado ? 'correo enviado ✓' : '⚠ no se pudo enviar el correo'
           }`,
           respuesta.correoEnviado ? 'ok' : 'info',
         );
       } else {
-        avisar(`Pedido ${numeroPedido(respuesta.pedido.numero)} guardado como pendiente`, 'ok');
+        avisar(`Carrera ${numeroPedido(respuesta.pedido.numero)} guardada en espera`, 'ok');
       }
 
       limpiarFormulario();
@@ -236,7 +243,7 @@ export default function PanelPedidos() {
     }
   }
 
-  /* Atajo Ctrl + Enter → designar al siguiente. */
+  /* Atajo Ctrl + Enter → despachar al siguiente. */
   useEffect(() => {
     const atajo = (evento: KeyboardEvent) => {
       if ((evento.ctrlKey || evento.metaKey) && evento.key === 'Enter') {
@@ -259,7 +266,7 @@ export default function PanelPedidos() {
     try {
       const respuesta = await designar(pedido.id, transportista.id);
       avisar(
-        `Pedido ${numeroPedido(respuesta.pedido.numero)} designado a ${transportista.nombre} · ${
+        `Carrera ${numeroPedido(respuesta.pedido.numero)} despachada a ${transportista.nombre} · ${
           respuesta.correoEnviado ? 'correo enviado ✓' : '⚠ no se pudo enviar el correo'
         }`,
         respuesta.correoEnviado ? 'ok' : 'info',
@@ -280,7 +287,7 @@ export default function PanelPedidos() {
     setOcupado(true);
     try {
       const respuesta = await cancelarPedido(cancelando.id, motivo.trim() || undefined);
-      avisar(`Pedido ${numeroPedido(respuesta.pedido.numero)} cancelado`, 'ok');
+      avisar(`Carrera ${numeroPedido(respuesta.pedido.numero)} cancelada`, 'ok');
       setCancelando(null);
       setMotivo('');
       await refrescar();
@@ -296,7 +303,7 @@ export default function PanelPedidos() {
     try {
       const respuesta = await entregado({ transportistaId: transportista.id });
       avisar(
-        `Entrega confirmada${respuesta.pedido ? ' del pedido ' + numeroPedido(respuesta.pedido.numero) : ''}`,
+        `Viaje finalizado${respuesta.pedido ? ' de la carrera ' + numeroPedido(respuesta.pedido.numero) : ''}`,
         'ok',
       );
       await refrescar();
@@ -324,11 +331,11 @@ export default function PanelPedidos() {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_400px]">
-      {/* ---------- Columna izquierda: nuevo pedido ---------- */}
+      {/* ---------- Columna izquierda: nueva carrera ---------- */}
       <section className="order-1">
         <div className="rounded-tarjeta border border-borde bg-superficie p-4 shadow-suave">
           <div className="flex items-baseline justify-between gap-2">
-            <h2 className="font-titulo text-xl font-extrabold">Nuevo pedido</h2>
+            <h2 className="font-titulo text-xl font-extrabold">Nueva carrera</h2>
             <div className="text-right">
               <p className="tnum font-titulo text-2xl font-extrabold text-primario">
                 {numeroPedido(siguienteNumero)}
@@ -348,7 +355,7 @@ export default function PanelPedidos() {
           >
             <div>
               <label htmlFor="cliente" className="text-sm font-semibold text-tinta">
-                Cliente
+                Pasajero
               </label>
               <input
                 id="cliente"
@@ -356,14 +363,14 @@ export default function PanelPedidos() {
                 autoFocus
                 value={cliente}
                 onChange={(e) => setCliente(e.target.value)}
-                placeholder="Nombre del cliente"
+                placeholder="Nombre del pasajero"
                 className="mt-1 min-h-[48px] w-full rounded-boton border border-borde bg-white px-3 text-base outline-none focus:border-primario"
               />
             </div>
 
             <div>
               <label htmlFor="telefonoCliente" className="text-sm font-semibold text-tinta">
-                Teléfono del cliente <span className="text-ruta" aria-hidden="true">*</span>
+                Teléfono del pasajero <span className="text-ruta" aria-hidden="true">*</span>
               </label>
               <input
                 id="telefonoCliente"
@@ -377,13 +384,13 @@ export default function PanelPedidos() {
                 className="mt-1 min-h-[48px] w-full rounded-boton border border-borde bg-white px-3 text-base outline-none focus:border-primario"
               />
               <p className="mt-1 text-xs text-secundario">
-                Hace falta para avisarle al cliente por WhatsApp.
+                Hace falta para avisarle al pasajero por WhatsApp.
               </p>
             </div>
 
             <div>
               <label htmlFor="destino" className="text-sm font-semibold text-tinta">
-                Dirección o link del mapa <span className="text-ruta" aria-hidden="true">*</span>
+                Destino <span className="text-ruta" aria-hidden="true">*</span>
               </label>
               <textarea
                 id="destino"
@@ -392,14 +399,14 @@ export default function PanelPedidos() {
                 rows={2}
                 required
                 aria-required="true"
-                placeholder="Calle 45 #12-30, Bogotá"
+                placeholder={DESTINO_POR_DEFECTO}
                 aria-describedby="destino-ayuda"
                 className="mt-1 w-full resize-none rounded-boton border border-borde bg-white px-3 py-2 text-base outline-none focus:border-primario"
               />
 
               <p id="destino-ayuda" className="mt-1 text-xs text-secundario">
-                Sugerencia: para barrios con nombres comunes, incluye la ciudad o pega el link de
-                Google Maps.
+                Ya viene «{DESTINO_POR_DEFECTO}», que es el viaje de siempre. Cámbialo si el
+                pasajero va a otro lado, o pega el link de Google Maps.
               </p>
 
               {destinoEsEnlace && (
@@ -541,7 +548,7 @@ export default function PanelPedidos() {
                 className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-boton bg-primario px-4 text-base font-extrabold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Send className="h-5 w-5" />
-                Designar al siguiente: {libres[0].nombre}
+                Despachar a: {libres[0].nombre}
               </button>
             ) : (
               <button
@@ -551,12 +558,12 @@ export default function PanelPedidos() {
                 className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-boton border-2 border-primario px-4 text-base font-extrabold text-primario transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Clock className="h-5 w-5" />
-                {guardandoPendiente ? 'Guardando…' : 'Guardar como pendiente'}
+                {guardandoPendiente ? 'Guardando…' : 'Dejar en espera'}
               </button>
             )}
 
             <p className="text-center text-[11px] text-secundario">
-              Atajo: Ctrl + Enter designa al primero de la fila
+              Atajo: Ctrl + Enter despacha al primero de la fila
             </p>
           </form>
         </div>
@@ -564,14 +571,14 @@ export default function PanelPedidos() {
         {/* Pendientes */}
         <div className="mt-4 rounded-tarjeta border border-borde bg-superficie p-4 shadow-suave">
           <h2 className="flex items-center gap-2 font-titulo text-lg font-extrabold">
-            Pendientes
+            En espera
             <span className="rounded-full bg-avisofondo px-2 py-0.5 text-xs font-bold text-aviso">
               {pendientes.length}
             </span>
           </h2>
 
           {pendientes.length === 0 ? (
-            <p className="mt-2 text-sm text-secundario">No hay pedidos esperando transportista.</p>
+            <p className="mt-2 text-sm text-secundario">No hay carreras esperando transportista.</p>
           ) : (
             <ul className="mt-3 flex flex-col gap-2">
               <AnimatePresence initial={false}>
@@ -596,14 +603,14 @@ export default function PanelPedidos() {
                             <a
                               href={enlaceWhatsApp(
                                 p.clienteTelefono,
-                                `Hola ${p.cliente}, tu pedido ${numeroPedido(p.numero)} va en camino.`,
+                                `Hola ${p.cliente}, tu carrera ${numeroPedido(p.numero)} sale ya para ${p.destino}.`,
                               )}
                               target="_blank"
                               rel="noreferrer"
                               className="inline-flex items-center gap-1 rounded-full bg-libre px-2 py-0.5 font-bold text-white"
-                              title="Escribirle al cliente por WhatsApp"
+                              title="Escribirle al pasajero por WhatsApp"
                             >
-                              WhatsApp cliente
+                              WhatsApp pasajero
                             </a>
                           ) : null}
                         </p>
@@ -615,7 +622,7 @@ export default function PanelPedidos() {
                           disabled={ocupado || !libres.length}
                           className="min-h-[40px] rounded-boton bg-primario px-3 text-sm font-bold text-white disabled:opacity-40"
                         >
-                          Designar
+                          Despachar
                         </button>
                         <button
                           type="button"
@@ -721,7 +728,7 @@ export default function PanelPedidos() {
               <div className="flex items-start justify-between">
                 <div>
                   <p className="font-titulo text-lg font-extrabold">
-                    Designar {numeroPedido(pendientePara.numero)}
+                    Despachar {numeroPedido(pendientePara.numero)}
                   </p>
                   <p className="text-sm text-secundario">{pendientePara.cliente}</p>
                 </div>
@@ -749,7 +756,7 @@ export default function PanelPedidos() {
                         <span className="font-semibold">{t.nombre}</span>
                       </span>
                       <span className="text-xs text-secundario">
-                        {designandoId === t.id ? 'Designando…' : 'Designar'}
+                        {designandoId === t.id ? 'Despachando…' : 'Despachar'}
                       </span>
                     </button>
                   </li>
@@ -760,7 +767,7 @@ export default function PanelPedidos() {
         )}
       </AnimatePresence>
 
-      {/* ---------- Hoja: cancelar pedido ---------- */}
+      {/* ---------- Hoja: cancelar carrera ---------- */}
       <AnimatePresence>
         {cancelando && (
           <motion.div
@@ -792,7 +799,7 @@ export default function PanelPedidos() {
                 id="motivo"
                 value={motivo}
                 onChange={(e) => setMotivo(e.target.value)}
-                placeholder="Ej. el cliente canceló"
+                placeholder="Ej. el pasajero canceló"
                 className="mt-1 min-h-[48px] w-full rounded-boton border border-borde bg-white px-3 text-base outline-none focus:border-primario"
               />
 

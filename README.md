@@ -1,11 +1,13 @@
-# RutaYa · Despachador de pedidos
+# RutaYa · Despacho de viajes (Shuttle)
 
-Frontend de **RutaYa**: la central registra un pedido en segundos y lo asigna al
-transportista libre que lleva más tiempo en la fila. El transportista recibe la
-carrera con alarma y sonido en su celular, y todo queda en el historial.
+Frontend de **RutaYa**: un sistema de despacho de viajes desde un punto fijo. El
+transportista hace turno en el punto de despacho (Panadería Cabañas), la central
+registra la carrera en segundos y la despacha al que lleva más tiempo en la fila.
+El transportista la recibe con alarma y sonido en su celular, y todo queda en el
+historial.
 
 - **Stack:** Vite + React 18 + TypeScript + Tailwind CSS + framer-motion + lucide-react.
-- **Routing:** hash router (`createHashRouter`), rutas como `#/pedidos`, `#/tablero`…
+- **Routing:** hash router (`createHashRouter`), rutas como `#/pedidos`, `#/caja`, `#/punto`…
 - **Backend:** Google Apps Script publicado como aplicación web `/exec` (ya existe; aquí no se toca).
 - **Despliegue:** GitHub Pages en `https://<usuario>.github.io/rutaya/`.
 
@@ -128,20 +130,42 @@ El hash router sigue siendo necesario si no se configuran rewrites.
 
 ## 4. Cómo se usa
 
+RutaYa **no es una app de paquetería**: es un sistema de despacho de viajes
+(Shuttle) desde un punto fijo. El punto de despacho es la **Panadería Cabañas**
+(Cra 73 # 25a-62, Barrio París, Medellín) y el destino habitual es **La Nueva
+Jerusalén**.
+
 | Rol | Qué puede hacer | Ruta |
 |---|---|---|
-| **Admin** | Todo, más Usuarios y editar/desactivar transportistas | `#/pedidos` |
-| **Operador** | Pedidos, tablero, historial y transportistas | `#/pedidos` |
-| **Usuario** (transportista) | Solo su panel: fila, carrera y entregas | `#/transportista` |
+| **Admin** | Todo, más Usuarios y el punto de despacho | `#/pedidos` |
+| **Operador** | Carreras, tablero, cierre de caja, historial y transportistas | `#/pedidos` |
+| **Usuario** (transportista) | Solo su panel: fila, carrera y viajes | `#/transportista` |
 
 1. El **primer correo** que entra queda como **Administrador total**.
 2. Cada transportista toca **“Soy transportista nuevo”** y se registra con nombre, CI,
    teléfono y correo. **Nadie usa contraseña:** llega un PIN de 6 dígitos al correo.
-3. El transportista toca **ESTOY LIBRE** y entra al final de la fila.
-4. El operador escribe **cliente**, **destino** y **tiempo estimado** y toca
-   **Designar** en el primero de la fila (o `Ctrl + Enter`).
+3. El transportista **llega a la panadería** y toca **ESTOY LIBRE**: la app lee su GPS,
+   el backend mide la distancia y solo lo deja entrar a la fila si está a menos de 250 m.
+   Si está lejos responde: «No puedes entrar a la fila. Debes estar en la Panadería
+   Cabañas para hacer el turno.»
+4. El operador escribe **pasajero**, **teléfono**, **destino** (ya viene «La Nueva
+   Jerusalén») y **tiempo estimado**, y toca **Despachar** en el primero de la fila
+   (o `Ctrl + Enter`).
 5. Al transportista le suena la alarma y le aparece la carrera a pantalla completa.
-6. Al terminar toca **YA ENTREGUÉ** y elige si queda libre o no disponible.
+6. Al terminar toca **FINALIZAR VIAJE** y elige si queda libre o no disponible.
+
+### El punto de despacho se fija desde el teléfono
+
+Menú **Punto de despacho** (solo admin), ruta `#/punto`:
+
+1. Párate en la panadería con el teléfono en la mano.
+2. Toca **Usar mi ubicación actual** y confirma el mapa.
+3. Ajusta el **radio** (250 m por defecto) y toca **Guardar este punto**.
+
+No hay que editar latitud ni longitud a mano ni volver a publicar el backend: las
+coordenadas quedan en las Propiedades del script (`punto_lat`, `punto_lng`,
+`punto_radio`) y mandan sobre las de referencia del código. **Volver al de
+referencia** las borra.
 
 ---
 

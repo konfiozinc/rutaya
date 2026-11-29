@@ -1,6 +1,6 @@
 /**
  * RutaYa · fila de transportistas libres (el que llegó antes va primero).
- * Se usa en el panel de pedidos.
+ * Se usa en el panel de despacho.
  */
 
 import { AnimatePresence, motion } from 'framer-motion';
@@ -23,7 +23,7 @@ export default function FilaLibres({ libres, onDesignar, designandoId, deshabili
         <Bike className="mx-auto mb-2 h-8 w-8 text-secundario" />
         <p className="font-semibold text-tinta">No hay transportistas libres ahora</p>
         <p className="mt-1 text-sm text-secundario">
-          Puedes guardar el pedido como pendiente y designarlo cuando alguien quede libre.
+          Puedes dejar la carrera en espera y despacharla cuando alguien quede libre.
         </p>
       </div>
     );
@@ -102,7 +102,7 @@ export default function FilaLibres({ libres, onDesignar, designandoId, deshabili
                   className="flex min-h-[48px] shrink-0 items-center gap-2 rounded-boton bg-primario px-4 text-sm font-bold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <CheckCircle2 className="h-4 w-4" />
-                  {designandoId === t.id ? 'Designando…' : 'Designar'}
+                  {designandoId === t.id ? 'Despachando…' : 'Despachar'}
                 </button>
               </div>
             </motion.li>

@@ -13,7 +13,7 @@ import { avisar } from '../components/Aviso';
 
 const ROLES: Array<{ valor: Rol; etiqueta: string; ayuda: string }> = [
   { valor: 'admin', etiqueta: 'Administrador total', ayuda: 'Todo, incluidos los usuarios.' },
-  { valor: 'operador', etiqueta: 'Operador de pedidos', ayuda: 'Pedidos, tablero, historial y transportistas.' },
+  { valor: 'operador', etiqueta: 'Operador de despacho', ayuda: 'Carreras, tablero, cierre de caja, historial y transportistas.' },
 ];
 
 function etiquetaRol(rol: Rol): string {

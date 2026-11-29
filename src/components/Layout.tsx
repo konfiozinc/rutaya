@@ -4,12 +4,19 @@
  */
 
 import type { ReactNode } from 'react';
-import { Bike, History, LayoutDashboard, LogOut, Truck, Users, Wallet } from 'lucide-react';
+import { Bike, History, LayoutDashboard, LogOut, Store, Truck, Users, Wallet } from 'lucide-react';
 import EstadoVivo from './EstadoVivo';
 import PieDePagina from './PieDePagina';
 import type { Rol, Usuario } from '../tipos';
 
-export type RutaApp = 'pedidos' | 'tablero' | 'caja' | 'historial' | 'transportistas' | 'usuarios';
+export type RutaApp =
+  | 'pedidos'
+  | 'tablero'
+  | 'caja'
+  | 'historial'
+  | 'transportistas'
+  | 'punto'
+  | 'usuarios';
 
 interface ItemMenu {
   ruta: RutaApp;
@@ -19,17 +26,18 @@ interface ItemMenu {
 }
 
 const MENU: ItemMenu[] = [
-  { ruta: 'pedidos', etiqueta: 'Pedidos', icono: <Truck className="h-5 w-5" /> },
+  { ruta: 'pedidos', etiqueta: 'Carreras', icono: <Truck className="h-5 w-5" /> },
   { ruta: 'tablero', etiqueta: 'Tablero', icono: <LayoutDashboard className="h-5 w-5" /> },
   { ruta: 'caja', etiqueta: 'Cierre de Caja', icono: <Wallet className="h-5 w-5" /> },
   { ruta: 'historial', etiqueta: 'Historial', icono: <History className="h-5 w-5" /> },
   { ruta: 'transportistas', etiqueta: 'Transportistas', icono: <Bike className="h-5 w-5" /> },
+  { ruta: 'punto', etiqueta: 'Punto de despacho', icono: <Store className="h-5 w-5" />, soloAdmin: true },
   { ruta: 'usuarios', etiqueta: 'Usuarios', icono: <Users className="h-5 w-5" />, soloAdmin: true },
 ];
 
 function etiquetaRol(rol: Rol): string {
   if (rol === 'admin') return 'Administrador total';
-  if (rol === 'operador') return 'Operador de pedidos';
+  if (rol === 'operador') return 'Operador de despacho';
   return 'Transportista';
 }
 
@@ -55,7 +63,7 @@ export default function Layout({ usuario, ruta, onIr, onSalir, children }: Props
           </span>
           <div>
             <p className="font-titulo text-lg font-extrabold leading-none text-white">RutaYa</p>
-            <p className="mt-1 text-xs text-slate-400">Despacho de pedidos</p>
+            <p className="mt-1 text-xs text-slate-400">Despacho de viajes</p>
           </div>
         </div>
 

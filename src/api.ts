@@ -10,6 +10,7 @@ import type {
   MiPanel,
   OpcionLista,
   Pedido,
+  PuntoDespacho,
   RegistroNuevo,
   RespuestaCancelar,
   RespuestaEntregado,
@@ -157,7 +158,29 @@ export const remove = (table: string, id: string) => api<{ id: string }>('delete
 
 export const miPanel = () => api<MiPanel>('miPanel');
 
-export const estoyLibre = () => api<RespuestaEstoyLibre>('estoyLibre');
+/**
+ * Entrar a la fila. La ubicación GPS es obligatoria: el backend mide la
+ * distancia al punto de despacho y rechaza el turno si está a más de 250 m.
+ */
+export const estoyLibre = (ubicacion: { lat: number; lng: number }) =>
+  api<RespuestaEstoyLibre>('estoyLibre', ubicacion);
+
+/** Punto de despacho vigente (Panadería Cabañas) y su radio de turno. */
+export const puntoDespacho = () =>
+  api<{ punto: PuntoDespacho; radioTurno: number }>('puntoDespacho');
+
+/** El administrador fija el punto con las coordenadas de su propio teléfono. */
+export const fijarPunto = (p: {
+  lat: number;
+  lng: number;
+  radioMetros?: number;
+  nombre?: string;
+  direccion?: string;
+}) => api<{ punto: PuntoDespacho; fijadoEn: string; por: string }>('fijarPunto', p);
+
+/** Vuelve a las coordenadas de referencia del código. */
+export const restablecerPunto = () =>
+  api<{ punto: PuntoDespacho; restablecidoEn: string }>('restablecerPunto');
 
 export const noDisponible = () => api<{ transportista: Transportista }>('noDisponible');
 

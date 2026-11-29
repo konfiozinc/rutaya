@@ -173,7 +173,7 @@ export default function Login() {
             <Truck className="h-8 w-8 text-libre" />
           </span>
           <h1 className="mt-3 font-titulo text-3xl font-extrabold tracking-tight">RutaYa</h1>
-          <p className="mt-1 text-sm font-medium text-secundario">Despacho de pedidos</p>
+          <p className="mt-1 text-sm font-medium text-secundario">Despacho de viajes</p>
         </div>
 
         <div className="rounded-tarjeta border border-borde bg-superficie p-5 shadow-suave">

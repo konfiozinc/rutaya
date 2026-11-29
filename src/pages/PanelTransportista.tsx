@@ -13,9 +13,18 @@ import {
   LogOut,
   MapPin,
   Navigation,
+  Store,
   Truck,
 } from 'lucide-react';
-import { ApiError, entregado, estoyLibre, mensajeDeError, miPanel, noDisponible } from '../api';
+import {
+  ApiError,
+  entregado,
+  estoyLibre,
+  mensajeDeError,
+  miPanel,
+  noDisponible,
+  puntoDespacho,
+} from '../api';
 import { useSesion } from '../App';
 import {
   activarAudio,
@@ -25,7 +34,7 @@ import {
   tonoPrueba,
 } from '../alarma';
 import { guardarCache, leerCache } from '../store';
-import type { MiPanel, Pedido, Usuario } from '../tipos';
+import type { MiPanel, Pedido, PuntoDespacho, Usuario } from '../tipos';
 import { avisar } from '../components/Aviso';
 import NuevaCarrera from '../components/NuevaCarrera';
 import EstadoVivo from '../components/EstadoVivo';
@@ -40,10 +49,23 @@ import {
   tiempoRestanteTexto,
   urlMapa,
 } from '../utils/formato';
+import { obtenerUbicacion, urlPunto } from '../utils/geo';
 import { useRefrescoVivo } from '../utils/useRefrescoVivo';
 
 const CLAVE_PANEL = 'panel-transportista';
 const CLAVE_ULTIMO_AVISO = 'rutaya_ultimo_aviso';
+const CLAVE_PUNTO = 'punto-despacho';
+
+/** Punto de despacho de referencia, por si el servidor no responde todavía. */
+const PUNTO_DE_RESPALDO: PuntoDespacho = {
+  nombre: 'Panadería Cabañas',
+  direccion: 'Cra 73 # 25a-62, Barrio París, Medellín',
+  lat: 6.2442,
+  lng: -75.5812,
+  radioMetros: 250,
+  activa: true,
+  exacto: false,
+};
 
 interface Props {
   onSalir: () => void;
@@ -62,6 +84,11 @@ export default function PanelTransportista() {
   const [error, setError] = useState('');
   const [pantallaEncendida, setPantallaEncendida] = useState(true);
   const [reloj, setReloj] = useState(0);
+  const [punto, setPunto] = useState<PuntoDespacho>(
+    () => leerCache<PuntoDespacho>(CLAVE_PUNTO) || PUNTO_DE_RESPALDO,
+  );
+  const [ubicando, setUbicando] = useState(false);
+  const [distancia, setDistancia] = useState<number | null>(null);
   const [pushEstado, setPushEstado] = useState<EstadoPush | ''>('');
   const [pushGuardado, setPushGuardado] = useState(false);
   const [pushMensaje, setPushMensaje] = useState('');
@@ -80,6 +107,24 @@ export default function PanelTransportista() {
   useEffect(() => {
     const t = window.setInterval(() => setReloj((n) => n + 1), 15000);
     return () => window.clearInterval(t);
+  }, []);
+
+  /* Punto de despacho vigente: el transportista debe saber dónde es el turno. */
+  useEffect(() => {
+    let vigente = true;
+    void (async () => {
+      try {
+        const datos = await puntoDespacho();
+        if (!vigente || !datos || !datos.punto) return;
+        setPunto(datos.punto);
+        guardarCache(CLAVE_PUNTO, datos.punto);
+      } catch (problema) {
+        // con el punto de respaldo la pantalla sigue funcionando
+      }
+    })();
+    return () => {
+      vigente = false;
+    };
   }, []);
 
   /* ---------------- Aviso de carrera nueva ---------------- */
@@ -157,7 +202,7 @@ export default function PanelTransportista() {
   /* Alarma y parpadeo del título mientras haya carrera sin ver. */
   useEffect(() => {
     if (!carrera) {
-      document.title = 'RutaYa · Despacho de pedidos';
+      document.title = 'RutaYa · Despacho de viajes';
       return;
     }
     const arranque = window.setTimeout(() => {
@@ -167,13 +212,13 @@ export default function PanelTransportista() {
     let encendido = false;
     const parpadeo = window.setInterval(() => {
       encendido = !encendido;
-      document.title = encendido ? '🔔 Nueva carrera' : 'RutaYa · Despacho de pedidos';
+      document.title = encendido ? '🔔 Nueva carrera' : 'RutaYa · Despacho de viajes';
     }, 900);
 
     return () => {
       window.clearTimeout(arranque);
       window.clearInterval(parpadeo);
-      document.title = 'RutaYa · Despacho de pedidos';
+      document.title = 'RutaYa · Despacho de viajes';
       detenerAlarma();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -270,10 +315,33 @@ export default function PanelTransportista() {
     void prepararNotificaciones();
     // Primer toque del transportista: se aprovecha para pedir el push (Nivel B).
     if (firebaseConfigurado() && !tokenGuardado()) void activarAvisos(true);
-    setEnviando('libre');
     setError('');
+
+    // 1) Ubicación. RutaYa despacha desde un punto fijo: sin GPS no hay turno.
+    setUbicando(true);
+    setEnviando('libre');
+    let ubicacion;
     try {
-      const respuesta = await estoyLibre();
+      ubicacion = await obtenerUbicacion();
+    } catch (problema) {
+      const mensaje =
+        problema instanceof Error ? problema.message : 'No pudimos leer tu ubicación.';
+      setError(mensaje);
+      avisar(mensaje, 'error');
+      setUbicando(false);
+      setEnviando('');
+      return;
+    }
+    setUbicando(false);
+
+    // 2) El backend mide la distancia al punto y decide si entra a la fila.
+    try {
+      const respuesta = await estoyLibre({ lat: ubicacion.lat, lng: ubicacion.lng });
+      if (respuesta.punto) {
+        setPunto(respuesta.punto);
+        guardarCache(CLAVE_PUNTO, respuesta.punto);
+      }
+      setDistancia(typeof respuesta.distancia === 'number' ? respuesta.distancia : null);
       setPanel((previo) =>
         previo
           ? {
@@ -284,9 +352,14 @@ export default function PanelTransportista() {
             }
           : previo,
       );
-      avisar(`Estás en la fila: puesto ${respuesta.posicion ?? '—'} de ${respuesta.enCola}`, 'ok');
+      avisar(
+        `Estás en la fila: puesto ${respuesta.posicion ?? '—'} de ${respuesta.enCola}`,
+        'ok',
+      );
+      setError('');
       await refrescar();
     } catch (problema) {
+      setDistancia(null);
       setError(mensajeDeError(problema));
       avisar(mensajeDeError(problema), 'error');
       await refrescar();
@@ -330,7 +403,10 @@ export default function PanelTransportista() {
             }
           : previo,
       );
-      avisar(libre ? 'Entregado. Quedaste libre al final de la fila.' : 'Entregado. Quedas no disponible.', 'ok');
+      avisar(
+        libre ? 'Viaje finalizado. Quedaste libre al final de la fila.' : 'Viaje finalizado. Quedas no disponible.',
+        'ok',
+      );
       ultimoPedido.current = null;
       try {
         localStorage.removeItem(CLAVE_ULTIMO_AVISO);
@@ -438,7 +514,7 @@ export default function PanelTransportista() {
             {historial.length === 0 ? (
               <div className="rounded-tarjeta border border-dashed border-borde bg-white px-4 py-10 text-center">
                 <Truck className="mx-auto mb-2 h-8 w-8 text-secundario" />
-                <p className="font-semibold text-tinta">Aún no tienes entregas.</p>
+                <p className="font-semibold text-tinta">Aún no tienes carreras.</p>
                 <p className="mt-1 text-sm text-secundario">Toca ESTOY LIBRE para empezar.</p>
               </div>
             ) : (
@@ -466,7 +542,7 @@ export default function PanelTransportista() {
                                 : 'bg-lienzo text-secundario'
                           }`}
                         >
-                          {p.estado === 'entregado' ? 'Entregado' : p.estado === 'cancelado' ? 'Cancelado' : p.estado}
+                          {p.estado === 'entregado' ? 'Finalizado' : p.estado === 'cancelado' ? 'Cancelado' : p.estado}
                         </span>
                       </div>
                       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-secundario">
@@ -503,8 +579,29 @@ export default function PanelTransportista() {
                     No estás en la fila
                   </p>
                   <p className="mt-1 text-center text-sm text-secundario">
-                    Cuando puedas tomar carreras, entra a la fila.
+                    El turno se hace en el punto de despacho.
                   </p>
+
+                  <div className="mt-4 w-full rounded-tarjeta border border-borde bg-lienzo px-4 py-3 text-left">
+                    <p className="flex items-center gap-2 text-sm font-bold text-tinta">
+                      <Store className="h-4 w-4 shrink-0 text-primario" />
+                      {punto.nombre}
+                    </p>
+                    <p className="mt-1 text-xs text-secundario">{punto.direccion}</p>
+                    <p className="mt-1 text-[11px] font-semibold text-secundario">
+                      Solo puedes entrar a la fila si estás a menos de {punto.radioMetros} m.
+                    </p>
+                    <a
+                      href={urlPunto(punto.lat, punto.lng)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-primario underline underline-offset-2"
+                    >
+                      <Navigation className="h-3.5 w-3.5" />
+                      Ver el punto en el mapa
+                    </a>
+                  </div>
+
                   <button
                     type="button"
                     onClick={() => void alTocarLibre()}
@@ -525,7 +622,9 @@ export default function PanelTransportista() {
                     </span>
                   </button>
                   {enviando === 'libre' && (
-                    <p className="mt-4 text-sm font-semibold text-secundario">Entrando a la fila…</p>
+                    <p className="mt-4 text-center text-sm font-semibold text-secundario">
+                      {ubicando ? 'Leyendo tu ubicación…' : 'Entrando a la fila…'}
+                    </p>
                   )}
                 </motion.section>
               )}
@@ -552,6 +651,11 @@ export default function PanelTransportista() {
                   </p>
                   <p className="mt-1 text-sm font-medium text-secundario">
                     En fila desde {formatearHora(transportista?.enColaDesde)}
+                  </p>
+                  <p className="mt-1 text-xs font-semibold text-libre">
+                    {typeof distancia === 'number'
+                      ? `A ${distancia} m de ${punto.nombre}`
+                      : `Turno en ${punto.nombre}`}
                   </p>
                   {panel?.posicion === 1 && (
                     <p className="mt-3 inline-block rounded-full bg-libre px-4 py-1.5 text-sm font-bold text-white">
@@ -582,7 +686,7 @@ export default function PanelTransportista() {
                 >
                   <div className="bg-ruta px-4 py-4 text-white">
                     <p className="text-sm font-bold uppercase tracking-widest text-white/80">
-                      En ruta · Pedido {numeroPedido(pedido?.numero)}
+                      En ruta · Carrera {numeroPedido(pedido?.numero)}
                     </p>
                     <p className="mt-1 text-2xl font-extrabold leading-tight">{pedido?.cliente || '—'}</p>
                   </div>
@@ -630,7 +734,7 @@ export default function PanelTransportista() {
                       className="mt-3 flex min-h-[72px] w-full items-center justify-center gap-3 rounded-boton bg-libre text-[22px] font-extrabold text-white shadow-flotante active:scale-[0.99] disabled:opacity-70"
                     >
                       <CheckCircle2 className="h-7 w-7" />
-                      YA ENTREGUÉ
+                      FINALIZAR VIAJE
                     </button>
                   </div>
                 </motion.section>
@@ -778,7 +882,7 @@ export default function PanelTransportista() {
             >
               <p className="text-center font-titulo text-lg font-extrabold">¿Cómo quedas?</p>
               <p className="mt-1 text-center text-sm text-secundario">
-                Pedido {numeroPedido(pedido?.numero)} entregado
+                Carrera {numeroPedido(pedido?.numero)} finalizada
               </p>
 
               <button
@@ -787,7 +891,7 @@ export default function PanelTransportista() {
                 disabled={enviando === 'entregado'}
                 className="mt-4 flex min-h-[64px] w-full flex-col items-center justify-center rounded-boton bg-libre px-4 text-lg font-extrabold text-white disabled:opacity-70"
               >
-                Entregado y quedo libre
+                Finalicé y quedo libre
                 <span className="text-xs font-semibold text-white/85">Vuelves al final de la fila</span>
               </button>
 
@@ -797,7 +901,7 @@ export default function PanelTransportista() {
                 disabled={enviando === 'entregado'}
                 className="mt-2 flex min-h-[56px] w-full items-center justify-center rounded-boton border-2 border-borde px-4 text-base font-bold text-tinta disabled:opacity-70"
               >
-                Entregado, no disponible
+                Finalicé, no disponible
               </button>
 
               <button

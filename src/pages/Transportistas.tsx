@@ -610,9 +610,9 @@ export default function Transportistas() {
               </div>
 
               {/* Historial */}
-              <p className="mt-4 font-titulo text-base font-extrabold">Últimos pedidos</p>
+              <p className="mt-4 font-titulo text-base font-extrabold">Últimas carreras</p>
               {historialDetalle.length === 0 ? (
-                <p className="mt-1 text-sm text-secundario">Todavía no tiene pedidos.</p>
+                <p className="mt-1 text-sm text-secundario">Todavía no tiene carreras.</p>
               ) : (
                 <ul className="mt-2 divide-y divide-borde rounded-boton border border-borde">
                   {historialDetalle.slice(0, 20).map((p) => (

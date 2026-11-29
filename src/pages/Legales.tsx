@@ -10,7 +10,7 @@ import PieDePagina from '../components/PieDePagina';
 
 const CONTACTO_WHATSAPP = '+57 320 641 1340';
 const CONTACTO_CORREO = 'konfiozinc@gmail.com';
-const ACTUALIZADO = 'noviembre de 2026';
+const ACTUALIZADO = 'noviembre de 2026 (ubicación GPS)';
 
 function Envoltura({ titulo, resumen, children }: { titulo: string; resumen: string; children: ReactNode }) {
   return (
@@ -71,7 +71,7 @@ export function Privacidad() {
   return (
     <Envoltura
       titulo="Política de Privacidad"
-      resumen="RutaYa guarda solo los datos necesarios para despachar pedidos: quién los lleva, a dónde van y cuándo se entregaron."
+      resumen="RutaYa despacha carreras desde un punto fijo: guarda quién las lleva, a dónde van y cuándo terminan. Usa la ubicación del transportista solo para comprobar que está en el punto de despacho."
     >
       <Apartado titulo="1. Quién es el responsable">
         <p>
@@ -92,8 +92,9 @@ export function Privacidad() {
         <Lista
           items={[
             'Cuentas de acceso: correo electrónico, nombre y rol (administrador, operador o transportista). No se guarda ninguna contraseña visible.',
-            'Transportistas: nombre, cédula de identidad, teléfono, correo, estado en la fila de espera, número de entregas y última entrega.',
-            'Pedidos: nombre del cliente, teléfono del cliente (solo si la central lo escribe), dirección o enlace del mapa, notas, tiempo estimado y estado.',
+            'Transportistas: nombre, cédula de identidad, teléfono, correo, estado en la fila de espera, número de carreras y última carrera.',
+            'Carreras: nombre del pasajero, teléfono del pasajero (solo si la central lo escribe), destino o enlace del mapa, notas, tiempo estimado y estado.',
+            'Ubicación del transportista: se lee únicamente cuando toca «ESTOY LIBRE», para medir a qué distancia está del punto de despacho (ver punto 6).',
             'Registro de actividad: fecha y hora de cada creación o cambio, y qué usuario lo hizo.',
           ]}
         />
@@ -102,10 +103,11 @@ export function Privacidad() {
       <Apartado titulo="3. Para qué los usamos">
         <Lista
           items={[
-            'Asignar cada pedido al transportista que lleva más tiempo libre en la fila.',
+            'Verificar que el transportista está en el punto de despacho antes de darle turno.',
+            'Despachar cada carrera al transportista que lleva más tiempo libre en la fila.',
             'Avisar al transportista por correo y dentro de la app cuando le toca una carrera.',
-            'Calcular tiempos de entrega, entregas del día y estadísticas del tablero.',
-            'Mantener el historial de pedidos y atender reclamos o aclaraciones.',
+            'Calcular tiempos de viaje, carreras del día y estadísticas del tablero.',
+            'Mantener el historial de carreras y atender reclamos o aclaraciones.',
           ]}
         />
         <p>No usamos los datos para publicidad ni los vendemos a terceros.</p>
@@ -134,17 +136,32 @@ export function Privacidad() {
         </p>
       </Apartado>
 
-      <Apartado titulo="6. Ubicación">
+      <Apartado titulo="6. Ubicación (GPS)">
         <p>
-          <strong className="text-tinta">La aplicación no solicita permiso de ubicación del dispositivo</strong> y
-          no lee el GPS del teléfono. El destino de cada pedido es el texto que escribe la central o el
-          enlace de mapa que decide pegar; la app solo lo convierte en un enlace para abrir Google Maps.
+          RutaYa despacha viajes desde un punto fijo:{' '}
+          <strong className="text-tinta">Panadería Cabañas, Cra 73 # 25a-62, Barrio París, Medellín</strong>.
+          Para que el turno sea justo, la aplicación <strong className="text-tinta">sí usa la ubicación
+          del teléfono del transportista</strong>, con una finalidad única: comprobar que está físicamente
+          en ese punto.
+        </p>
+        <Lista
+          items={[
+            'Cuándo se lee: solo cuando el transportista toca «ESTOY LIBRE», nunca en segundo plano ni de forma continua.',
+            'Para qué: el servidor mide la distancia en línea recta entre su posición y el punto de despacho. Si supera el radio permitido (250 metros), no puede entrar a la fila.',
+            'Qué se guarda: el resultado (dentro o fuera del punto y la distancia aproximada) y el momento del turno. No se guarda un historial de recorridos ni se rastrea el trayecto del viaje.',
+            'Con quién se comparte: con nadie. La ubicación no se envía a terceros ni se usa para publicidad.',
+            'Control: el transportista puede negar el permiso de ubicación en cualquier momento; si lo niega, la aplicación se lo indica y no puede entrar a la fila.',
+          ]}
+        />
+        <p>
+          El destino de cada carrera es el texto o el enlace de mapa que escribe la central; la aplicación
+          solo lo convierte en un enlace para abrir Google Maps.
         </p>
       </Apartado>
 
       <Apartado titulo="7. Cuánto tiempo se conservan">
         <p>
-          Los pedidos y las entregas se conservan como historial mientras el negocio los necesite. La
+          Las carreras y los viajes se conservan como historial mientras el negocio los necesite. La
           sesión de acceso caduca a los 30 días. El responsable puede eliminar registros en cualquier
           momento desde la propia aplicación.
         </p>
@@ -153,8 +170,8 @@ export function Privacidad() {
       <Apartado titulo="8. Tus derechos">
         <p>
           Puedes pedir acceso, corrección o eliminación de tus datos escribiendo al contacto del punto 1.
-          Si eres cliente final de un pedido, la solicitud debe dirigirse al negocio que tomó tu pedido,
-          que es el responsable de esos datos.
+          Si eres pasajero de una carrera, la solicitud debe dirigirse al negocio que la tomó, que es el
+          responsable de esos datos.
         </p>
       </Apartado>
 
@@ -165,6 +182,7 @@ export function Privacidad() {
             'Cada sesión usa un token propio; en la hoja de sesiones se guarda solo su huella cifrada, nunca el PIN.',
             'Los permisos son por rol: un transportista solo ve su propio panel.',
             'Las escrituras se hacen con bloqueo para evitar que dos personas pisen el mismo dato.',
+            'La ubicación se envía al backend solo al pedir turno, viaja cifrada por HTTPS y el servidor no guarda recorridos.',
           ]}
         />
       </Apartado>
@@ -190,13 +208,14 @@ export function Terminos() {
   return (
     <Envoltura
       titulo="Términos y Condiciones"
-      resumen="RutaYa es una herramienta de despacho: no presta el servicio de entrega, solo organiza los pedidos que el negocio toma."
+      resumen="RutaYa es una herramienta de despacho: no presta el servicio de transporte, solo organiza las carreras que el negocio toma desde su punto de despacho."
     >
       <Apartado titulo="1. Qué es RutaYa">
         <p>
-          RutaYa es una aplicación web para registrar pedidos y asignarlos a los transportistas propios
-          de un negocio. El negocio es el único responsable del servicio de entrega que presta a sus
-          clientes finales; RutaYa no es un transportista ni una plataforma de intermediación.
+          RutaYa es una aplicación web para registrar carreras (viajes) y despacharlas a los
+          transportistas propios de un negocio, desde un punto de despacho fijo. El negocio es el único
+          responsable del servicio que presta a sus pasajeros; RutaYa no es un transportista ni una
+          plataforma de intermediación.
         </p>
       </Apartado>
 
@@ -216,9 +235,10 @@ export function Terminos() {
         <Lista
           items={[
             'Suplantar a otro usuario o usar una cuenta ajena.',
-            'Marcar como entregado un pedido que no se entregó, o alterar tiempos y estados.',
-            'Extraer, copiar o divulgar los datos de clientes y transportistas.',
-            'Usar la aplicación para fines distintos al despacho de pedidos del negocio.',
+            'Marcar como finalizada una carrera que no se hizo, o alterar tiempos y estados.',
+            'Extraer, copiar o divulgar los datos de pasajeros y transportistas.',
+            'Usar la aplicación para fines distintos al despacho de carreras del negocio.',
+            'Manipular la ubicación del teléfono para aparentar que se está en el punto de despacho.',
           ]}
         />
       </Apartado>
@@ -227,17 +247,18 @@ export function Terminos() {
         <Lista
           items={[
             'Mantener actualizados sus datos de contacto.',
-            'Entrar a la fila solo cuando realmente pueda tomar carreras.',
-            'Marcar la entrega en la aplicación al terminar cada carrera.',
-            'Tratar con cuidado los datos del cliente que recibe para hacer la entrega (nombre, dirección, teléfono).',
+            'Entrar a la fila solo cuando esté realmente en el punto de despacho y pueda tomar carreras.',
+            'Permitir la ubicación del teléfono al tocar «ESTOY LIBRE»; sin ese permiso el sistema no puede darle turno.',
+            'Finalizar el viaje en la aplicación al terminar cada carrera.',
+            'Tratar con cuidado los datos del pasajero que lleva (nombre, destino, teléfono).',
           ]}
         />
       </Apartado>
 
-      <Apartado titulo="5. Datos de los clientes finales">
+      <Apartado titulo="5. Datos de los pasajeros">
         <p>
           El negocio declara que cuenta con base legal y autorización para tratar los datos de sus
-          clientes que registra en RutaYa, y que los usa solo para gestionar la entrega. El tratamiento se
+          pasajeros que registra en RutaYa, y que los usa solo para gestionar el viaje. El tratamiento se
           describe en la{' '}
           <Link to="/privacidad" className="font-semibold text-primario underline">
             Política de Privacidad
@@ -258,7 +279,7 @@ export function Terminos() {
       <Apartado titulo="7. Propiedad intelectual">
         <p>
           El software, la marca RutaYa y el diseño pertenecen a KONFÍO ZINC. Los datos que el negocio
-          carga (clientes, pedidos, transportistas) son del negocio y no se comparten con terceros ajenos
+          carga (pasajeros, carreras, transportistas) son del negocio y no se comparten con terceros ajenos
           a la prestación del servicio.
         </p>
       </Apartado>

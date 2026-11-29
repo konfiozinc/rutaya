@@ -150,14 +150,14 @@ export default function TarjetaTransportista({
               <a
                 href={enlaceWhatsApp(
                   pedido.clienteTelefono,
-                  `Hola ${pedido.cliente}, soy tu repartidor de RutaYa y voy en camino con tu pedido ${numeroPedido(pedido.numero)}.`,
+                  `Hola ${pedido.cliente}, soy tu conductor de RutaYa y voy en camino con tu carrera ${numeroPedido(pedido.numero)}.`,
                 )}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 rounded-full bg-libre px-2 py-0.5 font-bold text-white"
-                title="Escribirle al cliente por WhatsApp"
+                title="Escribirle al pasajero por WhatsApp"
               >
-                WhatsApp cliente
+                WhatsApp pasajero
               </a>
             ) : null}
           </div>
@@ -192,7 +192,7 @@ export default function TarjetaTransportista({
                   className="flex w-full items-center gap-2 px-3 py-3 text-left text-sm font-semibold text-tinta hover:bg-lienzo"
                 >
                   <CheckCircle2 className="h-4 w-4 text-libre" />
-                  Marcar entregado
+                  Finalizar viaje
                 </button>
               )}
               {enRuta && pedido && (
@@ -205,7 +205,7 @@ export default function TarjetaTransportista({
                   }}
                   className="flex w-full items-center gap-2 px-3 py-3 text-left text-sm font-semibold text-ruta hover:bg-lienzo"
                 >
-                  Cancelar pedido
+                  Cancelar carrera
                 </button>
               )}
               {!enRuta && (
