@@ -90,6 +90,21 @@ function tokenDesdeEndpoint(endpoint: string): string {
   return /^[A-Za-z0-9_\-:.]+$/.test(token) && token.length > 20 ? token : '';
 }
 
+/** Alcance que debería tener el service worker de esta app. */
+function alcanceDeLaApp(): string {
+  try {
+    return new URL(import.meta.env.BASE_URL || '/', window.location.origin).href;
+  } catch (problema) {
+    return window.location.origin + '/rutaya/';
+  }
+}
+
+/** ¿Este registro es de RutaYa y no de otro proyecto del mismo dominio? */
+function esDeLaApp(alcance: string): boolean {
+  const base = alcanceDeLaApp();
+  return alcance === base || alcance.indexOf(base) === 0;
+}
+
 /** Espera el service worker con límite de tiempo (nunca se queda colgado). */
 async function esperarServiceWorker(): Promise<ServiceWorkerRegistration> {
   if (!('serviceWorker' in navigator)) throw new Error('sin-service-worker');
@@ -99,10 +114,57 @@ async function esperarServiceWorker(): Promise<ServiceWorkerRegistration> {
     temporizador = window.setTimeout(() => rechazar(new Error('timeout-service-worker')), ESPERA_SW_MS);
   });
   try {
-    return (await Promise.race([listo, limite])) as ServiceWorkerRegistration;
+    const registro = (await Promise.race([listo, limite])) as ServiceWorkerRegistration;
+    if (!esDeLaApp(registro.scope)) throw new Error('service-worker-ajeno');
+    return registro;
   } finally {
     if (temporizador) window.clearTimeout(temporizador);
   }
+}
+
+/**
+ * Devuelve el service worker DE ESTA APP.
+ *
+ * En GitHub Pages todos los proyectos comparten dominio (konfiozinc.github.io),
+ * así que `getRegistrations()` puede devolver los de otros proyectos. Aquí se
+ * filtra por alcance: solo vale el que empieza por la ruta de RutaYa.
+ */
+async function registroPropio(): Promise<ServiceWorkerRegistration> {
+  if (!('serviceWorker' in navigator)) throw new Error('sin-service-worker');
+
+  const registros = await navigator.serviceWorker.getRegistrations();
+  const propios = registros.filter((registro) => esDeLaApp(registro.scope));
+  const activo =
+    propios.filter((r) => r.active && r.active.state === 'activated')[0] || propios[0] || null;
+
+  if (activo) return activo;
+  return esperarServiceWorker();
+}
+
+/** Todos los registros del dominio, separando los de RutaYa de los ajenos. */
+async function inventarioServiceWorker(): Promise<{
+  propios: Array<{ alcance: string; estado: string; script: string }>;
+  ajenos: string[];
+  error: string;
+}> {
+  const salida = { propios: [] as Array<{ alcance: string; estado: string; script: string }>, ajenos: [] as string[], error: '' };
+  try {
+    const registros = await navigator.serviceWorker.getRegistrations();
+    registros.forEach((registro) => {
+      const estado = registro.active ? registro.active.state : 'sin activar';
+      const script = (registro.active && registro.active.scriptURL) ||
+        (registro.installing && registro.installing.scriptURL) ||
+        (registro.waiting && registro.waiting.scriptURL) || '';
+      if (esDeLaApp(registro.scope)) {
+        salida.propios.push({ alcance: registro.scope, estado: estado, script: script });
+      } else {
+        salida.ajenos.push(registro.scope);
+      }
+    });
+  } catch (problema) {
+    salida.error = problema instanceof Error ? problema.message : String(problema);
+  }
+  return salida;
 }
 
 /* ------------------------------------------------------------------ */
@@ -115,7 +177,16 @@ export interface DiagnosticoPush {
   protocolo: string;
   soporte: boolean;
   permiso: string;
-  serviceWorker: { soporte: boolean; registrado: boolean; activo: string; alcance: string; error: string };
+  serviceWorker: {
+    soporte: boolean;
+    registrado: boolean;
+    activo: string;
+    alcance: string;
+    script: string;
+    controlador: string;
+    otrosProyectos: string[];
+    error: string;
+  };
   push: { soporte: boolean; suscripcion: boolean; endpoint: string; error: string };
   configurado: boolean;
   tokenGuardado: boolean;
@@ -131,7 +202,16 @@ export async function diagnosticoPush(): Promise<DiagnosticoPush> {
     protocolo: typeof location !== 'undefined' ? location.protocol : '',
     soporte: soportePush(),
     permiso: estadoPermiso(),
-    serviceWorker: { soporte: 'serviceWorker' in navigator, registrado: false, activo: '', alcance: '', error: '' },
+    serviceWorker: {
+      soporte: 'serviceWorker' in navigator,
+      registrado: false,
+      activo: '',
+      alcance: '',
+      script: '',
+      controlador: '',
+      otrosProyectos: [],
+      error: '',
+    },
     push: { soporte: 'PushManager' in window && typeof window !== 'undefined', suscripcion: false, endpoint: '', error: '' },
     configurado: firebaseConfigurado(),
     tokenGuardado: !!tokenGuardado(),
@@ -156,41 +236,50 @@ export async function diagnosticoPush(): Promise<DiagnosticoPush> {
     informe.problemas.push('Falta la configuración del proyecto de Firebase en esta build.');
   }
 
-  // Service worker
-  try {
-    if (informe.serviceWorker.soporte) {
-      const registros = await navigator.serviceWorker.getRegistrations();
-      informe.serviceWorker.registrado = registros.length > 0;
-      const principal = registros[0];
-      if (principal) {
-        informe.serviceWorker.alcance = principal.scope;
-        informe.serviceWorker.activo = principal.active ? principal.active.state : 'sin activar';
-        if (principal.active && principal.active.state !== 'activated') {
-          informe.problemas.push('El service worker existe pero no está activo.');
-        }
+  // Service worker: solo cuenta el de RutaYa, no los de otros proyectos del dominio.
+  if (informe.serviceWorker.soporte) {
+    const inventario = await inventarioServiceWorker();
+    informe.serviceWorker.error = inventario.error;
+    informe.serviceWorker.otrosProyectos = inventario.ajenos;
+    const propio = inventario.propios[0];
+    if (propio) {
+      informe.serviceWorker.registrado = true;
+      informe.serviceWorker.alcance = propio.alcance;
+      informe.serviceWorker.activo = propio.estado;
+      informe.serviceWorker.script = propio.script;
+      if (propio.estado !== 'activated') {
+        informe.problemas.push('El service worker de RutaYa existe pero no está activo (' + propio.estado + ').');
+        informe.comoArreglar.push('Cierra la app del todo y vuelve a abrirla desde el icono.');
       }
-      if (!registros.length) {
-        informe.problemas.push('No hay service worker registrado: sin él el push no puede suscribirse.');
-        informe.comoArreglar.push('Cierra la app, borra los datos del sitio y vuelve a abrirla.');
-      }
+    } else {
+      informe.problemas.push('No hay service worker de RutaYa registrado en este navegador.');
+      informe.comoArreglar.push('Cierra la app, borra los datos del sitio konfiozinc.github.io y vuelve a abrirla.');
     }
+  }
+  try {
+    const controlador = navigator.serviceWorker && navigator.serviceWorker.controller;
+    informe.serviceWorker.controlador = controlador ? controlador.scriptURL : '(ninguno)';
   } catch (problema) {
-    informe.serviceWorker.error = problema instanceof Error ? problema.message : String(problema);
+    informe.serviceWorker.controlador = '(no se pudo leer)';
   }
 
-  // Suscripción
+  // Suscripción (usando SIEMPRE el service worker de RutaYa)
   try {
     if (informe.push.soporte) {
-      const registro = await esperarServiceWorker();
+      const registro = await registroPropio();
       const suscripcion = await registro.pushManager.getSubscription();
       informe.push.suscripcion = !!suscripcion;
       informe.push.endpoint = suscripcion ? suscripcion.endpoint.slice(0, 90) : '';
     }
   } catch (problema) {
-    informe.push.error = problema instanceof Error ? problema.message : String(problema);
-    if (informe.push.error === 'timeout-service-worker') {
-      informe.problemas.push('El service worker no terminó de activarse en 8 segundos.');
+    const codigoError = problema instanceof Error ? problema.message : String(problema);
+    informe.push.error = codigoError;
+    if (codigoError === 'timeout-service-worker') {
+      informe.problemas.push('El service worker de RutaYa no terminó de activarse en 8 segundos.');
       informe.comoArreglar.push('Cierra la app del todo y vuelve a abrirla desde el icono.');
+    } else if (codigoError === 'service-worker-ajeno') {
+      informe.problemas.push('El navegador está usando el service worker de otro proyecto del mismo dominio.');
+      informe.comoArreglar.push('Abre konfiozinc.github.io en el navegador, borra los datos del sitio y vuelve a abrir RutaYa.');
     }
   }
 
@@ -199,23 +288,26 @@ export async function diagnosticoPush(): Promise<DiagnosticoPush> {
 
 /** Texto plano del diagnóstico, para copiar y pegar. */
 export function textoDiagnostico(informe: DiagnosticoPush): string {
-  return [
+  const sw = informe.serviceWorker;
+  const lineas = [
     'RutaYa · diagnóstico de notificaciones',
     'URL: ' + informe.url,
     'Contexto seguro: ' + (informe.esSeguro ? 'sí' : 'NO') + ' (' + informe.protocolo + ')',
     'Soporte push: ' + (informe.soporte ? 'sí' : 'NO'),
     'Permiso: ' + informe.permiso,
-    'Service worker: ' + (informe.serviceWorker.registrado ? 'registrado' : 'NO REGISTRADO') +
-      ' · estado: ' + (informe.serviceWorker.activo || '—') +
-      ' · alcance: ' + (informe.serviceWorker.alcance || '—'),
+    'Service worker de RutaYa: ' + (sw.registrado ? 'registrado' : 'NO REGISTRADO') +
+      ' · estado: ' + (sw.activo || '—'),
+    'Alcance: ' + (sw.alcance || '—'),
+    'Script: ' + (sw.script || '—'),
+    'Service worker que controla esta página: ' + (sw.controlador || '—'),
+    'Otros proyectos en el mismo dominio: ' + (sw.otrosProyectos.length ? sw.otrosProyectos.join(', ') : 'ninguno'),
     'Suscripción push: ' + (informe.push.suscripcion ? 'sí' : 'no') + (informe.push.error ? ' · error: ' + informe.push.error : ''),
     'Token guardado en el celular: ' + (informe.tokenGuardado ? 'sí' : 'no'),
     'Configuración de Firebase: ' + (informe.configurado ? 'ok' : 'FALTA'),
     informe.problemas.length ? 'Problemas: ' + informe.problemas.join(' | ') : 'Problemas: ninguno',
     informe.comoArreglar.length ? 'Cómo arreglar: ' + informe.comoArreglar.join(' | ') : '',
-  ]
-    .filter(Boolean)
-    .join('\n');
+  ];
+  return lineas.filter(Boolean).join('\n');
 }
 
 /* ------------------------------------------------------------------ */
@@ -281,15 +373,18 @@ export async function activarPush(): Promise<ResultadoPush> {
     }
   }
 
-  // 3. Service worker listo
+  // 3. Service worker DE ESTA APP (no el de otro proyecto del dominio)
   let registro: ServiceWorkerRegistration;
   try {
-    registro = await esperarServiceWorker();
+    registro = await registroPropio();
   } catch (problema) {
-    const mensaje =
-      problema instanceof Error && problema.message === 'timeout-service-worker'
-        ? 'El service worker no terminó de activarse. Cierra la app del todo y vuelve a abrirla desde el icono.'
-        : 'No se pudo preparar el service worker de la app. Cierra y vuelve a abrir.';
+    const codigo = problema instanceof Error ? problema.message : String(problema);
+    let mensaje = 'No se pudo preparar el service worker de la app. Cierra y vuelve a abrir.';
+    if (codigo === 'timeout-service-worker') {
+      mensaje = 'El service worker de RutaYa no terminó de activarse. Cierra la app del todo y vuelve a abrirla desde el icono.';
+    } else if (codigo === 'service-worker-ajeno') {
+      mensaje = 'El navegador está usando el service worker de otro proyecto del mismo dominio. Abre konfiozinc.github.io, borra los datos del sitio y vuelve a abrir RutaYa.';
+    }
     return { estado: 'error', paso: 'service-worker', mensaje };
   }
   if (!registro.pushManager) {
