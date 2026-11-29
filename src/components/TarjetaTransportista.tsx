@@ -143,9 +143,23 @@ export default function TarjetaTransportista({
                 rel="noreferrer"
                 className="font-medium text-libre hover:underline"
               >
-                WhatsApp
+                WhatsApp transportista
               </a>
             )}
+            {enRuta && pedido?.clienteTelefono ? (
+              <a
+                href={enlaceWhatsApp(
+                  pedido.clienteTelefono,
+                  `Hola ${pedido.cliente}, soy tu repartidor de RutaYa y voy en camino con tu pedido ${numeroPedido(pedido.numero)}.`,
+                )}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 rounded-full bg-libre px-2 py-0.5 font-bold text-white"
+                title="Escribirle al cliente por WhatsApp"
+              >
+                WhatsApp cliente
+              </a>
+            ) : null}
           </div>
         </div>
 

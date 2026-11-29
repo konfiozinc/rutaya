@@ -37,7 +37,7 @@ import { claveLista, guardarCache, leerCache } from '../store';
 import { avisar } from '../components/Aviso';
 import FilaLibres from '../components/FilaLibres';
 import TarjetaTransportista from '../components/TarjetaTransportista';
-import { destinoParaMapa, minutosTexto, numeroPedido, urlMapa } from '../utils/formato';
+import { destinoParaMapa, enlaceWhatsApp, minutosTexto, numeroPedido, urlMapa } from '../utils/formato';
 import { minutosDesde } from '../utils/fechas';
 import { useRefrescoVivo } from '../utils/useRefrescoVivo';
 
@@ -63,6 +63,7 @@ export default function PanelPedidos() {
   const [pedidos, setPedidos] = useState<Pedido[]>(guardadoP?.items || []);
 
   const [cliente, setCliente] = useState('');
+  const [telefonoCliente, setTelefonoCliente] = useState('');
   const [destino, setDestino] = useState('');
   const [tiempo, setTiempo] = useState(30);
   const [notas, setNotas] = useState('');
@@ -157,6 +158,7 @@ export default function PanelPedidos() {
 
   function limpiarFormulario() {
     setCliente('');
+    setTelefonoCliente('');
     setDestino('');
     setTiempo(30);
     setNotas('');
@@ -179,6 +181,7 @@ export default function PanelPedidos() {
     try {
       const respuesta = await crearPedido({
         cliente: cliente.trim(),
+        clienteTelefono: telefonoCliente.trim() || undefined,
         destino: destino.trim(),
         tiempoEstimado: Number(tiempo),
         notas: notas.trim() || undefined,
@@ -336,6 +339,25 @@ export default function PanelPedidos() {
                 placeholder="Nombre del cliente"
                 className="mt-1 min-h-[48px] w-full rounded-boton border border-borde bg-white px-3 text-base outline-none focus:border-primario"
               />
+            </div>
+
+            <div>
+              <label htmlFor="telefonoCliente" className="text-sm font-semibold text-tinta">
+                Teléfono del cliente{' '}
+                <span className="font-normal text-secundario">(opcional)</span>
+              </label>
+              <input
+                id="telefonoCliente"
+                value={telefonoCliente}
+                onChange={(e) => setTelefonoCliente(e.target.value)}
+                inputMode="tel"
+                autoComplete="off"
+                placeholder="300 123 4567"
+                className="mt-1 min-h-[48px] w-full rounded-boton border border-borde bg-white px-3 text-base outline-none focus:border-primario"
+              />
+              <p className="mt-1 text-xs text-secundario">
+                Con el teléfono aparece el botón de WhatsApp para avisarle al cliente.
+              </p>
             </div>
 
             <div>
@@ -500,8 +522,22 @@ export default function PanelPedidos() {
                           {numeroPedido(p.numero)} · {p.cliente}
                         </p>
                         <p className="truncate text-sm text-secundario">{p.destino}</p>
-                        <p className="mt-0.5 text-xs text-secundario">
-                          {minutosTexto(p.tiempoEstimado)} estimados
+                        <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-secundario">
+                          <span>{minutosTexto(p.tiempoEstimado)} estimados</span>
+                          {p.clienteTelefono ? (
+                            <a
+                              href={enlaceWhatsApp(
+                                p.clienteTelefono,
+                                `Hola ${p.cliente}, tu pedido ${numeroPedido(p.numero)} va en camino.`,
+                              )}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 rounded-full bg-libre px-2 py-0.5 font-bold text-white"
+                              title="Escribirle al cliente por WhatsApp"
+                            >
+                              WhatsApp cliente
+                            </a>
+                          ) : null}
                         </p>
                       </div>
                       <div className="flex shrink-0 flex-col gap-1">

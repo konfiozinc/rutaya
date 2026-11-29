@@ -169,6 +169,7 @@ export const crearPedido = (p: {
   destino: string;
   tiempoEstimado: number;
   notas?: string;
+  clienteTelefono?: string;
   transportistaId?: string;
 }) => api<RespuestaPedidoAsignado>('crearPedido', p);
 

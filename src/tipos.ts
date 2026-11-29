@@ -35,6 +35,8 @@ export interface Transportista extends Registro {
 export interface Pedido extends Registro {
   numero: number | string;
   cliente: string;
+  /** Teléfono del cliente (opcional). Se usa para el botón de WhatsApp. */
+  clienteTelefono: string;
   destino: string;
   tiempoEstimado: number | string;
   notas: string;
