@@ -173,13 +173,17 @@ vuelve a las coordenadas del código.
 
 ### Tarifa del viaje
 
-- **Si el viaje vale siempre lo mismo:** escribe el valor en *Tarifa del viaje* →
-  **Guardar tarifa fija**. El formulario de despacho abre con ese valor puesto y el
-  operador solo toca **Despachar**.
-- **Si cambia según el pasajero, la hora o el vehículo:** deja la tarifa vacía (o toca
-  **Quitar**). El operador escribe el valor en cada carrera, como antes.
-- En ambos casos el operador puede cambiar el valor de una carrera concreta, y escribir
-  `0` deja el viaje sin cobro.
+Dos tipos de viaje:
+
+- **Normal (ruta fija):** el valor se calcula solo, **precio por pasajero × pasajeros**.
+  El campo no se puede escribir a mano; se cambian los pasajeros (+ / −).
+- **Expreso:** el operador escribe el valor, porque depende de la distancia.
+
+El **precio por pasajero** del viaje normal se ajusta en `#/punto` → *Tarifas del viaje*.
+Por defecto vale **$3.000** y vive en la propiedad `tarifa_normal_pasajero`: cambiarlo ahí
+no exige republicar el backend.
+
+Los dos tipos guardan su valor, así que el Cierre de Caja los suma igual.
 
 ---
 
