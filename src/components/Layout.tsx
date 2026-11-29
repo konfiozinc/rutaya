@@ -6,6 +6,7 @@
 import type { ReactNode } from 'react';
 import { Bike, History, LayoutDashboard, LogOut, Truck, Users } from 'lucide-react';
 import EstadoVivo from './EstadoVivo';
+import PieDePagina from './PieDePagina';
 import type { Rol, Usuario } from '../tipos';
 
 export type RutaApp = 'pedidos' | 'tablero' | 'historial' | 'transportistas' | 'usuarios';
@@ -109,7 +110,9 @@ export default function Layout({ usuario, ruta, onIr, onSalir, children }: Props
           </div>
         </header>
 
-        <main className="mx-auto max-w-6xl px-4 pb-28 pt-4 lg:pb-10">{children}</main>
+        <main className="mx-auto max-w-6xl px-4 pb-28 pt-4 lg:pb-10">{children}
+          <PieDePagina />
+        </main>
       </div>
 
       {/* Barra inferior (celular) */}

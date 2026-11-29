@@ -10,6 +10,7 @@ import { ArrowLeft, ArrowRight, Mail, ShieldCheck, Truck, UserPlus } from 'lucid
 import { ApiError, loginPin, mensajeDeError, requestPin } from '../api';
 import { useSesion } from '../App';
 import { activarAudio } from '../alarma';
+import PieDePagina from '../components/PieDePagina';
 
 type Paso = 'correo' | 'pin' | 'registro';
 
@@ -493,6 +494,8 @@ export default function Login() {
         <p className="mt-4 text-center text-xs text-secundario">
           {aviso || 'Tu sesión se mantiene abierta 30 días en este dispositivo.'}
         </p>
+
+        <PieDePagina compacto />
       </div>
     </div>
   );

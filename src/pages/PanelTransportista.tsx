@@ -29,6 +29,7 @@ import type { MiPanel, Pedido, Usuario } from '../tipos';
 import { avisar } from '../components/Aviso';
 import NuevaCarrera from '../components/NuevaCarrera';
 import EstadoVivo from '../components/EstadoVivo';
+import PieDePagina from '../components/PieDePagina';
 import { minutosEntre, minutosDesde, formatearHora, formatearFechaHora, esHoy } from '../utils/fechas';
 import {
   minutosTexto,
@@ -617,6 +618,8 @@ export default function PanelTransportista() {
                 />
               </label>
             )}
+
+            <PieDePagina compacto />
 
             {!transportista && (
               <div className="mt-4 rounded-tarjeta border border-aviso/40 bg-avisofondo px-4 py-3 text-sm font-medium text-aviso">

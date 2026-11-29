@@ -36,6 +36,7 @@ import Tablero from './pages/Tablero';
 import Historial from './pages/Historial';
 import Transportistas from './pages/Transportistas';
 import Usuarios from './pages/Usuarios';
+import { Privacidad, Terminos } from './pages/Legales';
 
 const CLAVE_PANEL = 'panel-transportista';
 const CLAVE_TRANSPORTISTAS = 'lista:transportistas:{"limit":500,"sort":"nombre"}';
@@ -276,6 +277,8 @@ export const rutas: RouteObject[] = [
   { path: '/', element: <Inicio /> },
   { path: '/login', element: <RutaLogin /> },
   { path: '/transportista', element: <RutaTransportista /> },
+  { path: '/privacidad', element: <Privacidad /> },
+  { path: '/terminos', element: <Terminos /> },
   {
     element: <RutaStaff />,
     children: [
