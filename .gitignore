@@ -20,3 +20,9 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 *.local
+
+# Variables de entorno (credenciales de Firebase).
+# .env.example SÍ se versiona: solo tiene los nombres, sin valores.
+.env
+.env.*
+!.env.example
